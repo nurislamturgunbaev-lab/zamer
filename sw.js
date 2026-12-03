@@ -1,5 +1,5 @@
 /* Замер — офлайн-кэш. При обновлении приложения поменяйте номер версии. */
-const VERSION = 'zamer-v13';
+const VERSION = 'zamer-v14';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const CDN = [
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',

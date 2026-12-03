@@ -414,7 +414,7 @@ const TPL={
   bay:()=>[{x:0,y:0},{x:380,y:0},{x:380,y:260},{x:330,y:330},{x:50,y:330},{x:0,y:260}]
 };
 const FIN0={lam:true,pl:true,put:true,pr:true,pnt:true,cp:true,pli:true};
-function curFloorSafe(){try{return S.curFloor||1}catch(e){return 1}}
+function curFloorSafe(){try{return S.curFloor??1}catch(e){return 1}}
 function newRoom(apt,name,pts){return{id:uid(),aptId:apt.id,floor:curFloorSafe(),name,pts,openings:[],fin:{...FIN0},closeMeas:'',wh:pts.map(()=>null),adj:[]}}
 function initState(){
   const a={id:uid(),name:'Квартира 1',h:270};
@@ -439,7 +439,7 @@ function migrate(s){
   s.apts.forEach(a=>{if(!a.objId||!s.objs.find(o=>o.id===a.objId))a.objId=s.objs[0].id});
   if(!s.objs.find(o=>o.id===s.curObj))s.curObj=(s.apts.find(a=>a.id===s.curApt)||s.apts[0]).objId;
   if(!s.apts.find(a=>a.id===s.curApt&&a.objId===s.curObj))s.curApt=(s.apts.find(a=>a.objId===s.curObj)||s.apts[0]).id;
-  if(!s.curFloor)s.curFloor=1;
+  if(s.curFloor==null)s.curFloor=1;
   if(!s.mats)s.mats=defaultMaterials();
   if(!s.mats.some(m=>m.surf==='stair'))s.mats.push({id:'stair',name:'Ступень (кафель)',surf:'stair',kind:'count',price:1500});
   if(!s.mats.some(m=>m.surf==='tile'))s.mats.push({id:'wtile',name:'Кафель настенный',surf:'tile',kind:'pack',pack:1.5,res:10,price:1600});
@@ -465,11 +465,12 @@ const curObj=()=>S.objs.find(o=>o.id===S.curObj)||S.objs[0];
 const objLabel=()=>{const o=curObj();return[o.name,o.addr].filter(Boolean).join(', ')};
 const curApt=()=>S.apts.find(a=>a.id===S.curApt)||objApts()[0]||S.apts[0];
 const aptOf=r=>S.apts.find(a=>a.id===r.aptId)||S.apts[0];
-const flr=r=>r.floor||1;
-const aptRooms=()=>S.rooms.filter(r=>r.aptId===S.curApt&&flr(r)===(S.curFloor||1));
-const visRooms=()=>S.rooms.filter(r=>flr(r)===(S.curFloor||1)&&aptOf(r).objId===S.curObj);
-const floorsOf=aid=>{const f=new Set(S.rooms.filter(r=>r.aptId===aid).map(flr));f.add(S.curFloor||1);return[...f].sort((a,b)=>a-b)};
-const cur=()=>S.rooms.find(r=>r.id===S.cur&&r.aptId===S.curApt&&flr(r)===(S.curFloor||1))||aptRooms()[0]||null;
+const flr=r=>r.floor??1;
+const flName=f=>f===0?'Подвал':f<0?f+' этаж':f+' этаж';
+const aptRooms=()=>S.rooms.filter(r=>r.aptId===S.curApt&&flr(r)===((S.curFloor??1)));
+const visRooms=()=>S.rooms.filter(r=>flr(r)===((S.curFloor??1))&&aptOf(r).objId===S.curObj);
+const floorsOf=aid=>{const f=new Set(S.rooms.filter(r=>r.aptId===aid).map(flr));f.add((S.curFloor??1));return[...f].sort((a,b)=>a-b)};
+const cur=()=>S.rooms.find(r=>r.id===S.cur&&r.aptId===S.curApt&&flr(r)===((S.curFloor??1)))||aptRooms()[0]||null;
 const roomH=r=>r.h!=null?r.h:aptOf(r).h;
 const wallH=(r,i)=>r.wh&&r.wh[i]!=null?r.wh[i]:roomH(r);
 
@@ -613,7 +614,7 @@ const svg=$('#plan');
 const toS=p=>({x:(p.x-view.x)*view.k+W/2,y:(p.y-view.y)*view.k+H/2});
 const toW=(x,y)=>({x:(x-W/2)/view.k+view.x,y:(y-H/2)/view.k+view.y});
 function bbox(rs){let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;rs.forEach(r=>r.pts.forEach(p=>{x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}));return{x0,y0,x1,y1}}
-function fit(){W=svg.clientWidth||800;H=svg.clientHeight||600;const VR=visRooms().length?visRooms():S.rooms.filter(r=>flr(r)===(S.curFloor||1)-1&&inObj(r));if(!VR.length){view={x:200,y:150,k:1.2};return}
+function fit(){W=svg.clientWidth||800;H=svg.clientHeight||600;const VR=visRooms().length?visRooms():S.rooms.filter(r=>flr(r)===((S.curFloor??1))-1&&inObj(r));if(!VR.length){view={x:200,y:150,k:1.2};return}
   const b=bbox(VR);const padT=($('#tools').offsetHeight||50)+40;
   view.x=(b.x0+b.x1)/2;view.k=Math.max(.05,Math.min(4,(W-120)/Math.max(50,b.x1-b.x0),(H-padT-70)/Math.max(50,b.y1-b.y0)));
   view.y=(b.y0+b.y1)/2-(padT-40)/2/view.k}
@@ -631,8 +632,8 @@ function renderPlan(){
   for(let y=Math.floor(a.y/step)*step;y<=b.y;y+=step){const sy=toS({x:0,y}).y;s+=`<line class="${y%500===0?'g2':'g1'}" x1="0" y1="${sy}" x2="${W}" y2="${sy}"/>`}
   s+=underSVG();
   const detail=mode==='select'&&cr;
-  S.rooms.forEach(r=>{if(flr(r)!==(S.curFloor||1)-1||!inObj(r))return;s+=`<polygon class="below" points="${r.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ')}"/>`});
-  S.rooms.forEach(r=>{if(flr(r)!==(S.curFloor||1)||!inObj(r))return;if(detail&&r===cr)return;const poly=r.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
+  S.rooms.forEach(r=>{if(flr(r)!==((S.curFloor??1))-1||!inObj(r))return;s+=`<polygon class="below" points="${r.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ')}"/>`});
+  S.rooms.forEach(r=>{if(flr(r)!==((S.curFloor??1))||!inObj(r))return;if(detail&&r===cr)return;const poly=r.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
     s+=`<g class="${r.aptId!==S.curApt?'oth':''}"><polygon class="fl2" data-pick="${r.id}" points="${poly}"/>${tileFloor(r)}<polygon class="wl2" points="${poly}"/>${finishSVG(r,toS,4,9)}${openingsSVG(r,toS,view.k,'cut2')}${tileDoors(r)}${labelSVG(r,toS)}${gapSVG(r)}</g>`});
   if(detail){const p=cr.pts,n=p.length,sp=p.map(toS);const poly=sp.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
     s+=`<polygon class="fl" data-move="1" points="${poly}"/>${tileFloor(cr)}<polygon class="wl" points="${poly}"/>`;
@@ -674,7 +675,7 @@ function renderPlan(){
 let drag=null;const ptrs=new Map();
 const rel=e=>{const b=svg.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}};
 const stepCm=()=>1;
-const snapRoom=r=>inObj(r)&&(flr(r)===(S.curFloor||1)||flr(r)===(S.curFloor||1)-1);
+const snapRoom=r=>inObj(r)&&(flr(r)===((S.curFloor??1))||flr(r)===((S.curFloor??1))-1);
 const otherVerts=ex=>{const o=[];S.rooms.forEach(r=>{if(r.id!==ex&&snapRoom(r))r.pts.forEach(p=>o.push(p))});return o};
 function nearVert(w,ex,px){let best=null,bd=px/view.k;otherVerts(ex).forEach(q=>{const d=dist(w,q);if(d<bd){bd=d;best=q}});return best}
 
@@ -800,6 +801,7 @@ function endPtr(e){const p=rel(e);ptrs.delete(e.pointerId);if(!drag)return;
     if(placing){const r0=cur(),g=r0&&nearestWall(r0,toW(p.x,p.y),26);if(g)placeOpening(r0,g);return}
     if(d.type==='pan'&&d.dim!=null&&mode==='select'){if(meas)tapMeas(d.dim);else startMeasure(d.dim);return}
     if(d.type==='pan'&&d.pick){pickRoom(d.pick);return}
+    if(d.type==='pan'&&d.wall==null&&d.dim==null&&!meas&&!om&&!wm&&!tm&&!placing&&U()&&U().show){if(planRoomAt(toW(p.x,p.y),true))return}
     if(d.type==='pan'||d.type==='room'){selWall=d.wall??null;selV=null;if(selWall!=null&&tab==='fin')tab='walls';renderRight();renderPlan();if(meas&&selWall!=null){tapMeas(selWall)}else if(!meas&&selWall!=null){const r0=cur();wm={i:selWall,op:r0?openingAt(r0,selWall,toW(p.x,p.y)):null};renderMBar();renderPlan()}else if(meas||om||wm||tm){meas=null;om=null;wm=null;tm=null;selWall=null;renderAll()}}
     else{renderRight();renderPlan()}
     return}
@@ -953,12 +955,13 @@ function saveTpl(r){const xs=r.pts.map(p=>p.x),ys=r.pts.map(p=>p.y),mx=Math.min(
   try{localStorage.setItem(TPLKEY,JSON.stringify(L.slice(-40)))}catch(e){}toast('Форма сохранена в образцы');if(openL)renderSide()}
 /* ---------- AutoCAD plan (DXF) as an underlay ---------- */
 const UKEY='zamer-under-v1';let UND={};try{UND=JSON.parse(localStorage.getItem(UKEY)||'{}')||{}}catch(e){UND={}}
-const ukey=()=>S.curObj+'|'+(S.curFloor||1);
-function U(){return UND[ukey()]||null}
+const ukey=()=>S.curObj+'|'+((S.curFloor??1));
+function U(){const k=ukey();if(UND[k])return UND[k];const f=S.curFloor??1;for(let g=f-1;g>=f-80;g--){const u=UND[S.curObj+'|'+g];if(u)return(u.upTo!=null&&u.upTo>=f)?u:null}return null}
+const SOFTL=/ \(двери, дуги\)$|разм|dim|текст|text|ось|оси|axis|штрих|hatch|мебел|furn/i;
 function saveUnder(){try{const o={};for(const k in UND){const u=UND[k];o[k]={...u};delete o[k]._d;delete o[k]._f;delete o[k]._fh}localStorage.setItem(UKEY,JSON.stringify(o))}catch(e){toast('Чертёж слишком большой для памяти телефона: он работает, но после перезапуска его нужно загрузить снова',true)}}
 function uLayersOn(u){return Object.keys(u.L).filter(n=>u.L[n].on!==false)}
 function underPath(u){if(u._d)return u._d;let d='';uLayersOn(u).forEach(n=>{const s=u.L[n].s;for(let i=0;i<s.length;i+=4)d+='M'+s[i]+' '+s[i+1]+'L'+s[i+2]+' '+s[i+3]});u._d=d;return d}
-function underFlat(u,hard){const ck=hard?'_fh':'_f';if(u[ck])return u[ck];const a=[];uLayersOn(u).forEach(n=>{if(hard&&/ \(двери, дуги\)$/.test(n))return;const s=u.L[n].s;for(let i=0;i<s.length;i++)a.push(s[i])});u[ck]=a;return a}
+function underFlat(u,hard){const ck=hard?'_fh':'_f';if(u[ck])return u[ck];const a=[];uLayersOn(u).forEach(n=>{if(hard&&SOFTL.test(n))return;const s=u.L[n].s;for(let i=0;i<s.length;i++)a.push(s[i])});u[ck]=a;return a}
 function underSVG(){const u=U();if(!u||!u.show)return'';const k=view.k,tx=W/2-view.x*k,ty=H/2-view.y*k;
   let s=`<g class="under${u.dim?' dim':''}"><path transform="matrix(${k},0,0,${k},${tx},${ty})" vector-effect="non-scaling-stroke" d="${underPath(u)}"/>`;
   if(u.t&&u.t.length<600&&k>0.25)u.t.forEach(([x,y,h,str])=>{const q=toS({x,y}),fs=Math.max(8,Math.min(22,h*k));if(q.x<-50||q.y<-20||q.x>W+50||q.y>H+20)return;s+=`<text x="${q.x.toFixed(1)}" y="${q.y.toFixed(1)}" font-size="${fs.toFixed(1)}">${esc(str)}</text>`});
@@ -977,11 +980,11 @@ function parseDXF(txt){const lines=txt.split(/\r\n|\r|\n/),G=[];for(let i=0;i+1<
     else if(name==='BLOCKS'){const es=ents(i+2,j);let blk=null;es.forEach(e=>{if(e.t==='BLOCK'){const gv=c=>{const q=e.g.find(x=>x[0]===c);return q?q[1]:null};blk={name:gv(2),bx:+gv(10)||0,by:+gv(20)||0,e:[]};blocks[blk.name]=blk}else if(e.t==='ENDBLK')blk=null;else if(blk)blk.e.push(e)})}
     else if(name==='ENTITIES')E=ents(i+2,j);i=j}
   return{units,blocks,layers,E}}
-function dxfGeometry(DX){const segs={},texts=[];let cnt=0;const MAX=200000;
+function dxfGeometry(DX){const segs={},texts=[],polys=[];let cnt=0;const MAX=200000;
   const add=(lay,x1,y1,x2,y2)=>{if(cnt>=MAX)return;(segs[lay]||(segs[lay]=[])).push(x1,y1,x2,y2);cnt++};
   const mul=(A,B)=>[A[0]*B[0]+A[2]*B[1],A[1]*B[0]+A[3]*B[1],A[0]*B[2]+A[2]*B[3],A[1]*B[2]+A[3]*B[3],A[0]*B[4]+A[2]*B[5]+A[4],A[1]*B[4]+A[3]*B[5]+A[5]];
   const ap=(M,x,y)=>[M[0]*x+M[2]*y+M[4],M[1]*x+M[3]*y+M[5]];
-  const poly=(M,lay,pts,closed)=>{const n=pts.length;for(let i=0;i<n-(closed?0:1);i++){const a=pts[i],b=pts[(i+1)%n];
+  const poly=(M,lay,pts,closed)=>{const n=pts.length;if(closed&&n>=3&&polys.length<20000){const q=[];pts.forEach(a=>{const P=ap(M,a.x,a.y);q.push(P[0],P[1])});polys.push([lay,q])}for(let i=0;i<n-(closed?0:1);i++){const a=pts[i],b=pts[(i+1)%n];
       if(a.b){const dx=b.x-a.x,dy=b.y-a.y,ch=Math.hypot(dx,dy);if(ch<1e-9)continue;const th=4*Math.atan(a.b),r=ch/(2*Math.sin(th/2)),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,h=r*Math.cos(th/2);
         const cx=mx-dy/ch*h,cy=my+dx/ch*h,s0=Math.atan2(a.y-cy,a.x-cx),N=Math.max(2,Math.ceil(Math.abs(th)/(10*D)));let px=a.x,py=a.y;
         for(let k=1;k<=N;k++){const t=s0+th*k/N,qx=cx+Math.abs(r)*Math.cos(t),qy=cy+Math.abs(r)*Math.sin(t);const P=ap(M,px,py),Q=ap(M,k===N?b.x:qx,k===N?b.y:qy);add(lay,P[0],P[1],Q[0],Q[1]);px=qx;py=qy}}
@@ -1004,28 +1007,50 @@ function dxfGeometry(DX){const segs={},texts=[];let cnt=0;const MAX=200000;
         const nc=Math.max(1,gn(70,1)),nr=Math.max(1,gn(71,1)),dc=gn(44),dr=gn(45);
         for(let ci=0;ci<nc;ci++)for(let ri=0;ri<nr;ri++){const px=gn(10)+cs*ci*dc-sn*ri*dr,py=gn(20)+sn*ci*dc+cs*ri*dr;
           const Mi=mul([1,0,0,1,px,py],mul([cs,sn,-sn,cs,0,0],mul([sx,0,0,sy,0,0],[1,0,0,1,-b.bx,-b.by])));walk(b.e,mul(M,Mi),lay,depth+1,soft||bArc(gv(2)))}}
+      else if(t==='HATCH'){let k=g.findIndex(x=>x[0]===91);if(k<0)continue;const np=+g[k][1];k++;
+        for(let pi=0;pi<np&&k<g.length;pi++){while(k<g.length&&g[k][0]!==92)k++;if(k>=g.length)break;const fl=+g[k][1];k++;const pts=[];let ok=true;
+          if(fl&2){let hb=0;while(k<g.length&&g[k][0]!==93){if(g[k][0]===72)hb=+g[k][1];k++}const nv=+g[k][1];k++;
+            for(let v=0;v<nv&&k<g.length;v++){while(k<g.length&&g[k][0]!==10)k++;const x=+g[k][1],y=+g[k+1][1];k+=2;let b=0;if(hb&&g[k]&&g[k][0]===42){b=+g[k][1];k++}pts.push({x,y,b})}}
+          else{while(k<g.length&&g[k][0]!==93)k++;const ne=+g[k][1];k++;
+            for(let ei=0;ei<ne&&k<g.length;ei++){while(k<g.length&&g[k][0]!==72)k++;const et=+g[k][1];k++;
+              if(et===1){while(g[k][0]!==10)k++;pts.push({x:+g[k][1],y:+g[k+1][1]});k+=4}
+              else if(et===2){while(g[k][0]!==10)k++;const cx=+g[k][1],cy=+g[k+1][1],rr=+g[k+2][1],a0=+g[k+3][1],a1=+g[k+4][1],ccw=+g[k+5][1];k+=6;const A0=ccw?a0:-a0,A1=ccw?a1:-a1;let e=A1;if(e<=A0)e+=360;for(let s=0;s<6;s++){const tt=(A0+(e-A0)*s/6)*D;pts.push({x:cx+rr*Math.cos(tt),y:cy+rr*Math.sin(tt)})}}
+              else{ok=false;break}}}
+          if(ok&&pts.length>=3&&polys.length<20000){const q=[];pts.forEach(a=>{const P=ap(M,a.x,a.y);q.push(P[0],P[1])});polys.push([lay,q])}}}
       else if(t==='TEXT'||t==='MTEXT'){let s=g.filter(x=>x[0]===3).map(x=>x[1]).join('')+gv(1,'');s=s.replace(/\\[PpNn]/g,' ').replace(/\\[A-Za-z][^;\\]*;/g,'').replace(/[{}]/g,'').replace(/%%[cC]/g,'⌀').trim();if(!s)continue;
         const P=ap(M,gn(10),gn(20)),hs=Math.hypot(M[0],M[1]);texts.push([P[0],P[1],gn(40,2.5)*hs,s.slice(0,40),lay])}}};
-  const D_=DX;walk(DX.E,[1,0,0,1,0,0],null,0);return{segs,texts,cnt}}
+  const D_=DX;walk(DX.E,[1,0,0,1,0,0],null,0);return{segs,texts,cnt,polys}}
 async function importDXF(file){if(/\.dwg$/i.test(file.name)){toast('DWG открыть нельзя: в AutoCAD сохраните план как DXF («Сохранить как» → DXF) и загрузите его',true);return}
   const buf=await file.arrayBuffer();let txt;try{txt=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){txt=new TextDecoder('windows-1251').decode(buf)}
   if(!/SECTION/.test(txt.slice(0,5000))&&!/ENTITIES/.test(txt)){toast('Это не текстовый DXF. Сохраните план из AutoCAD как «DXF ASCII»',true);return}
   const D=parseDXF(txt),G=dxfGeometry(D);if(!G.cnt){toast('В файле не нашлось линий плана',true);return}
   let mnx=1e18,mny=1e18,mxx=-1e18,mxy=-1e18;for(const n in G.segs){const s=G.segs[n];for(let i=0;i<s.length;i+=2){if(s[i]<mnx)mnx=s[i];if(s[i]>mxx)mxx=s[i];if(s[i+1]<mny)mny=s[i+1];if(s[i+1]>mxy)mxy=s[i+1]}}
   const ext=Math.max(mxx-mnx,mxy-mny);const UK={1:2.54,2:30.48,4:0.1,5:1,6:100,14:10};let k=UK[D.units];
+  if(k&&(ext*k<400||ext*k>200000))k=0;   /* declared units give a building under 4 m or over 2 km: the drawing is in other units */
   if(!k)k=ext>6000?0.1:ext<200?100:1;   /* no units in the file: guess mm / m / cm from the size */
   const r=v=>Math.round(v*10)/10,L={};for(const n in G.segs){const s=G.segs[n],o=new Array(s.length);for(let i=0;i<s.length;i+=2){o[i]=r((s[i]-mnx)*k);o[i+1]=r((mxy-s[i+1])*k)}L[n]={s:o,on:true}}
   const T=G.texts.slice(0,2000).map(([x,y,h,s])=>[r((x-mnx)*k),r((mxy-y)*k),r(h*k),s]);
-  UND[ukey()]={name:file.name,L,t:T,show:true,dim:false,w:r((mxx-mnx)*k),h:r((mxy-mny)*k)};saveUnder();
+  const PG=[];G.polys.forEach(([ly,q])=>{const o=[];let a=0;for(let i=0;i<q.length;i+=2){o.push(r((q[i]-mnx)*k),r((mxy-q[i+1])*k))}for(let i=0;i<o.length;i+=2){const j=(i+2)%o.length;a+=o[i]*o[j+1]-o[j]*o[i+1]}a=Math.abs(a)/2e4;if(a>=1&&a<=300)PG.push([ly,o])});
+  const fl=S.curFloor??1,mm=file.name.match(/(\d+)\s*[-–]\s*(\d+)\s*эт/i),upTo=mm&&+mm[1]===fl?+mm[2]:fl;
+  UND[ukey()]={key:ukey(),name:file.name,L,t:T,PG,show:true,dim:false,upTo,w:r((mxx-mnx)*k),h:r((mxy-mny)*k)};saveUnder();
   view.x=(mxx-mnx)*k/2;view.y=(mxy-mny)*k/2;view.k=Math.max(.03,Math.min(20,Math.min(W/((mxx-mnx)*k||1),H/((mxy-mny)*k||1))*0.9));
-  renderAll();toast('Чертёж загружен: '+G.cnt+' линий, '+fmt((mxx-mnx)*k/100,1)+' × '+fmt((mxy-mny)*k/100,1)+' м. Нажмите «+ Комната», потом внутри комнаты на чертеже')}
+  renderAll();toast('Чертёж загружен: '+fmt((mxx-mnx)*k/100,1)+' × '+fmt((mxy-mny)*k/100,1)+' м. Нажмите внутри комнаты на чертеже — и мерьте. Если масштаб чертежа другой, он сам поправится по первой стене')}
 /* --- tap inside a room on the plan: find its contour --- */
-function planRoomAt(w){const u=U();if(!u||!u.show)return false;
-  {const nb=underNear(w,16/view.k);if(nb.P.length)return false}   /* tapped right at a corner: start a point there */
-  const poly=traceRoom(u,w);if(!poly){toast('Комната на чертеже не замкнута (или широкий проём). Поставьте точку в углу и обведите вручную — «Нарисовать от руки»',true);return true}
+/* the drawing turned out to be in another scale (first wall measured from it differs a lot): scale the plan and its untouched rooms */
+function rescalePlan(f){const u=U();if(!u)return;for(const n in u.L){const s=u.L[n].s;for(let i=0;i<s.length;i++)s[i]=r1(s[i]*f)}(u.t||[]).forEach(t=>{t[0]=r1(t[0]*f);t[1]=r1(t[1]*f);t[2]=r1(t[2]*f)});
+  (u.PG||[]).forEach(pg=>{const o=pg[1];for(let i=0;i<o.length;i++)o[i]=r1(o[i]*f)});u.w=r1((u.w||0)*f);u.h=r1((u.h||0)*f);u._d=u._f=u._fh=null;saveUnder();
+  visRooms().forEach(r=>{if(!r.plan||(r.mw&&r.mw.some(Boolean)))return;r.pts=r.pts.map(p=>({x:r1(p.x*f),y:r1(p.y*f)}));r.plan=r.pts.map(p=>({...p}));const n=r.pts.length;r.md=r.pts.map((a,k)=>uv(a,r.pts[(k+1)%n]))});
+  view.x*=f;view.y*=f;view.k/=f;toast('Чертёж был в другом масштабе — увеличен ×'+fmt(f,2)+' по первой стене')}
+/* room outlines already in the drawing (closed polylines, hatches, room fills): smallest one under the finger */
+function polyRoomAt(u,w){let best=null,ba=1e18;(u.PG||[]).forEach(([ly,o])=>{if(SOFTL.test(ly)&&!/помещ|room|площ/i.test(ly))return;const P=[];for(let i=0;i<o.length;i+=2)P.push({x:o[i],y:o[i+1]});if(!pip(w,P))return;const a=Math.abs(sArea(P));if(a>=2e4&&a<ba){ba=a;best=P}});
+  if(!best)return null;let P=cleanPoly(best.map(p=>({x:p.x,y:p.y})));return P.length>=3?P.map(p=>({x:r1(p.x),y:r1(p.y)})):null}
+function planRoomAt(w,quiet){const u=U();if(!u||!u.show)return false;if(visRooms().some(r=>pip(w,r.pts)))return false;
+  if(!quiet){const nb=underNear(w,16/view.k);if(nb.P.length)return false}   /* tapped right at a corner: start a point there */
+  const poly=polyRoomAt(u,w)||traceRoom(u,w);if(!poly){if(quiet)return false;toast('Комната на чертеже не замкнута (или широкий проём). Поставьте точку в углу и обведите вручную — «Нарисовать от руки»',true);return true}
   const a=curApt(),nr=newRoom(a,'Комната '+(aptRooms().length+1),poly);if(wk&&wk.h!=null&&Math.abs(wk.h-a.h)>0.05)nr.h=wk.h;nr.plan=poly.map(p=>({x:p.x,y:p.y}));
   S.rooms.push(nr);S.cur=nr.id;wk=null;commit();toast('Контур взят с чертежа: '+fmt(Math.abs(sArea(poly))/1e4,2)+' м². Мерьте стены — по очереди');startMeasure(0);return true}
-function traceRoom(u,w){const f=underFlat(u,true),C=5,R=60,HALF=1500,N=Math.ceil(2*HALF/C),x0=w.x-HALF,y0=w.y-HALF,wall=new Uint8Array(N*N);
+function traceRoom(u,w){for(const R of[60,40,25,15,9]){const P=traceRoomR(u,w,R);if(P&&Math.abs(sArea(P))>R*R*4)return P}return null}
+function traceRoomR(u,w,R){const f=underFlat(u,true),C=Math.max(0.8,Math.min(5,R/12)),HALF=Math.min(1500,R*25),N=Math.ceil(2*HALF/C),x0=w.x-HALF,y0=w.y-HALF,wall=new Uint8Array(N*N);
   for(let i=0;i<f.length;i+=4){const x1=f[i],y1=f[i+1],x2=f[i+2],y2=f[i+3];if(Math.max(x1,x2)<x0||Math.min(x1,x2)>x0+2*HALF||Math.max(y1,y2)<y0||Math.min(y1,y2)>y0+2*HALF)continue;
     const L=Math.hypot(x2-x1,y2-y1),st=Math.max(1,Math.ceil(L/(C*0.5)));for(let k=0;k<=st;k++){const ix=Math.floor((x1+(x2-x1)*k/st-x0)/C),iy=Math.floor((y1+(y2-y1)*k/st-y0)/C);if(ix>=0&&iy>=0&&ix<N&&iy<N)wall[ix+iy*N]=1}}
   const Dt=new Int32Array(N*N);for(let i=0;i<N*N;i++)Dt[i]=wall[i]?0:1e8;
@@ -1042,12 +1067,12 @@ function traceRoom(u,w){const f=underFlat(u,true),C=5,R=60,HALF=1500,N=Math.ceil
   const reg1=flood(s0,j=>Dt[j]>th);if(!reg1)return null;
   let P1=dpClosed(trace(reg1),C*2.2);if(P1.length<3)return null;P1=offsetPoly(P1,R+C*0.5);P1=cleanPoly(P1);if(P1.length<3)return null;
   /* pass 2: thin walls, but only inside the room found above (+7 cm) — brings back columns and small jogs */
-  const lim=offsetPoly(P1,7),inside=new Uint8Array(N*N);let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;lim.forEach(p=>{bx0=Math.min(bx0,p.x);by0=Math.min(by0,p.y);bx1=Math.max(bx1,p.x);by1=Math.max(by1,p.y)});
+  const lim=offsetPoly(P1,C*1.4),inside=new Uint8Array(N*N);let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;lim.forEach(p=>{bx0=Math.min(bx0,p.x);by0=Math.min(by0,p.y);bx1=Math.max(bx1,p.x);by1=Math.max(by1,p.y)});
   for(let y=Math.max(0,Math.floor((by0-y0)/C));y<=Math.min(N-1,Math.ceil((by1-y0)/C));y++)for(let x=Math.max(0,Math.floor((bx0-x0)/C));x<=Math.min(N-1,Math.ceil((bx1-x0)/C));x++)if(pip(toW2(x,y),lim))inside[x+y*N]=1;
   let s2=s0;if(!(inside[s2]&&Dt[s2]>3)){let bd=1e9;for(let i=0;i<N*N;i++)if(reg1[i]&&Dt[i]>3){const d=Math.abs(i%N-sx)+Math.abs(((i/N)|0)-sy);if(d<bd){bd=d;s2=i}}}
   const reg2=flood(s2,j=>inside[j]&&Dt[j]>3);if(!reg2)return P1.map(p=>({x:r1(p.x),y:r1(p.y)}));
   let P=dpClosed(trace(reg2),C*2.2);if(P.length<3)return P1.map(p=>({x:r1(p.x),y:r1(p.y)}));
-  P=offsetPoly(P,C*1.5);P=P.map(p=>snapPlanCorner(u,p,20)||p);P=cleanPoly(removeBumps(cleanPoly(P)));return P.length>=3?P.map(p=>({x:r1(p.x),y:r1(p.y)})):null}
+  P=offsetPoly(P,C*1.5);P=P.map(p=>snapPlanCorner(u,p,Math.min(20,R/3))||p);P=cleanPoly(removeBumps(cleanPoly(P)));return P.length>=3?P.map(p=>({x:r1(p.x),y:r1(p.y)})):null}
 /* doorways and window niches leave a shallow bump outside the wall line: cut it off along the line */
 function lineDist(p,a,b){const L=dist(a,b)||1;return Math.abs((b.x-a.x)*(a.y-p.y)-(a.x-p.x)*(b.y-a.y))/L}
 function removeBumps(P,maxD=55,maxW=260){let again=true,guard=0;while(again&&guard++<50){again=false;const n=P.length;if(n<6)break;
@@ -1103,8 +1128,9 @@ function startMeasure(i){const r=cur();if(!r)return;wm=null;placing=null;om=null
   meas={i,dir:sArea(r.pts)>0?-1:1,done:[],fin:false};r.mw=[];r.ml=[];r.md=r.pts.map((a,k)=>uv(a,r.pts[(k+1)%n]));
   {const u=U();if(u&&u.show)u.dim=true}selWall=i;selV=null;openL=openR=false;renderAll();renderMBar();focusM()}
 function nextRoomInChain(){if(!meas||!meas.chain||!meas.chain.length)return;const ch=meas.chain.slice();const id=ch.shift();pickRoom(id);startMeasure(0);if(meas)meas.chain=ch}
-function finishMeasure(){meas=null;selWall=null;{const u=U();if(u&&u.dim){u.dim=false;u.show=false;saveUnder();toast('Замер окончен: чертёж скрыт, остался факт. «Чертёж» в инструментах вернёт его')}}commit();renderAll()}
+function finishMeasure(){meas=null;selWall=null;{const u=U();if(u&&u.show){u.dim=true;saveUnder();toast('Замер окончен. Чертёж остался бледным фоном: нажмите следующую комнату. «Чертёж» в инструментах скрывает его')}}commit();renderAll()}
 function submitMeas(){const inp=$('#mIn'),r=cur();if(!inp||!meas||!r)return;clearTimeout(mT);const n=r.pts.length,i=meas.i,v=parseLaser(inp.value);
+  if(v>0&&r.plan&&!meas.done.length){const L0=dist(r.pts[i],r.pts[(i+1)%n]),f=v*100/L0;if(L0>1&&(f>1.3||f<0.77))rescalePlan(f)}
   if(v>0){const ok=measureWall(r,i,v*100,meas.dir);beep();toast(ok?'Записано: '+fmt(v,3,2)+' м':(S.strict?'Не совпало с формой: ':'Контроль: ')+fmt(v,3,2)+' м',!ok&&S.strict)}
   if(!meas.done.includes(i))meas.done.push(i);const nx=nextWall(n);
   if(nx<0){meas.fin=true;selWall=null;r.copied=false;const G=gaps(r);if(G.length)toast('Разрыв '+fmt(G[0].g,1,0)+' см: стена '+vn(G[0].i)+'–'+vn((G[0].i+1)%n),true);
@@ -1202,7 +1228,7 @@ function build3d(refit){if(!T)return;const g=T.g;while(g.children.length){const 
     f:new THREE.MeshLambertMaterial({color:0xb99b76,side:THREE.DoubleSide}),fc:new THREE.MeshLambertMaterial({color:0xdcc095,side:THREE.DoubleSide}),
     e:new THREE.LineBasicMaterial({color:0x4d5961}),wo:new THREE.MeshLambertMaterial({color:0xe9e5dc,transparent:true,opacity:0.35}),tile:new THREE.MeshLambertMaterial({color:0x86cfc9}),tf:new THREE.MeshLambertMaterial({color:0x86cfc9,side:THREE.DoubleSide}),sf:new THREE.MeshLambertMaterial({color:0xcfc4b2,side:THREE.DoubleSide}),pl:new THREE.MeshLambertMaterial({color:0x8d6e63})};
   const cr=cur(),t=10;let hM=0;
-  S.rooms.forEach(r=>{if(!inObj(r))return;const isC=cr&&r.id===cr.id,n=r.pts.length,lv=(flr(r)-1)*(aptOf(r).h+30),oth=flr(r)!==(S.curFloor||1);
+  S.rooms.forEach(r=>{if(!inObj(r))return;const isC=cr&&r.id===cr.id,n=r.pts.length,lv=(flr(r)-1)*(aptOf(r).h+30),oth=flr(r)!==((S.curFloor??1));
     const fg=new THREE.ShapeGeometry(new THREE.Shape(r.pts.map(p=>new THREE.Vector2(p.x/100,-p.y/100))));const fl=new THREE.Mesh(fg,tileOn(r)?M.tf:scrOn(r)?M.sf:isC?M.fc:M.f);fl.rotation.x=-Math.PI/2;fl.position.y=lv/100;g.add(fl);
     for(let i=0;i<n;i++){const A=r.pts[i],B=r.pts[(i+1)%n],L=dist(A,B);if(L<1)continue;const ux=(B.x-A.x)/L,uy=(B.y-A.y)/L;hM=Math.max(hM,wallH(r,i)+lv);
       wallPieces(r,i).forEach(pc=>{let s0=pc.s0,s1=pc.s1;if(s0<=0.01)s0-=t/2;if(s1>=L-0.01)s1+=t/2;const len=(s1-s0)/100,hh=(pc.y1-pc.y0)/100;if(len<=0.001||hh<=0.001)return;
@@ -1253,7 +1279,7 @@ function renderSide(){const r=cur(),a=curApt(),rs=aptRooms();
   <p class="note" style="margin-top:0">Все стены квартиры берут эту высоту. Отдельную стену можно поправить в «Размерах».</p>
   ${objApts().length>1?`<button class="btn ghost" id="delApt" style="margin-top:6px">Удалить квартиру</button>`:''}
   <h2>Этаж</h2>
-  <div class="row"><select class="f" id="floorSel" aria-label="Этаж">${floorsOf(a.id).map(f=>`<option value="${f}"${f===(S.curFloor||1)?' selected':''}>${f} этаж</option>`).join('')}</select>
+  <div class="row"><select class="f" id="floorSel" aria-label="Этаж">${floorsOf(a.id).map(f=>`<option value="${f}"${f===((S.curFloor??1))?' selected':''}>${flName(f)}</option>`).join('')}</select>
     <button class="btn tape" id="flCopy">Скопировать на этаж выше</button></div>
   <div class="row" style="margin-top:6px"><button class="btn" id="flMeasAll"${rs.length?'':' disabled'}>Перемерить весь этаж</button><button class="btn ghost" id="flNew">+ Пустой этаж</button></div>
   <p class="note">Копия переносит все комнаты, проёмы и отделку на этаж выше и сразу запускает перемер всех стен по очереди.</p>
@@ -1276,6 +1302,7 @@ function renderSide(){const r=cur(),a=curApt(),rs=aptRooms();
   <p class="note" style="margin-top:0">Плинтус: ${fmt(stats(r).plinth)} м, в дверях и проёмах не ставится.</p>`:''}
   <h2>Итоги по комнате</h2><div id="sideStats">${statsHTML(stats(r))}</div>`;
   {const u=U();h+=`<h2>Чертёж AutoCAD (DXF)</h2>${u?`<p class="note" style="margin-top:0">${esc(u.name)} · ${fmt((u.w||0)/100,1)} × ${fmt((u.h||0)/100,1)} м</p>
+    <div class="fld"><span>Этот план и на этажах до</span><input class="f n" inputmode="numeric" data-uup="1" value="${u.upTo??''}" style="width:70px"></div>
     <div class="row"><button class="btn" id="undShow">${u.show?'Скрыть':'Показать'}</button><button class="btn" id="undLoad">Заменить</button><button class="btn ghost" id="undDel">Удалить</button></div>
     <details class="more"><summary>Слои чертежа</summary>${Object.keys(u.L).map(n=>`<label class="chk"><input type="checkbox" data-ulay="${esc(n)}"${u.L[n].on!==false?' checked':''}> ${esc(n)} <small style="color:var(--muted)">${u.L[n].s.length/4}</small></label>`).join('')}<p class="note">Выключите мебель, штриховки и размеры — так комната по нажатию находится точнее.</p></details>`
     :`<div class="row"><button class="btn tape" id="undLoad">Загрузить план DXF</button></div><p class="note">План из AutoCAD ляжет бледным фоном на этот этаж. «+ Комната» → нажмите внутри комнаты на чертеже: контур возьмётся с плана, а вы мерите стены лазером. Где факт отличается, чертится факт.</p>`}`}
@@ -1476,7 +1503,7 @@ function screedSection(pg,rs,y,np){const trs=rs.filter(scrOn);if(!trs.length)ret
 function buildSheets(noFrame){const a=curApt(),rs=aptRooms(),pages=[];let pg,y;const np=()=>{pg=new Pg();pages.push(pg);y=AREA.y0;return y};
   np();let tA=0;rs.forEach(r=>tA+=stats(r).A);
   pg.text('Исполнительная схема',AREA.x0,y+6,{h:6,b:true});y+=11;
-  pg.text(`${a.name}, ${S.curFloor||1} этаж. Помещений: ${rs.length}, площадь пола ${fmt(tA)} м², высота потолков ${fm(a.h)} м`,AREA.x0,y+2,{h:2.8,c:'muted'});y+=8;
+  pg.text(`${a.name}, ${flName(S.curFloor??1)}. Помещений: ${rs.length}, площадь пола ${fmt(tA)} м², высота потолков ${fm(a.h)} м`,AREA.x0,y+2,{h:2.8,c:'muted'});y+=8;
   if(rs.length){
     const b=bbox(rs),sx=Math.max(50,b.x1-b.x0),sy=Math.max(50,b.y1-b.y0);
     const den=[20,25,50,75,100,125,150,200,250,300,400,500].find(d=>sx*10/d<=165&&sy*10/d<=145)||500,k=10/den;
@@ -1516,7 +1543,7 @@ function buildSheets(noFrame){const a=curApt(),rs=aptRooms(),pages=[];let pg,y;c
   pg.text('Выполнил:',x0,y,{h:3,c:'muted'});pg.text(execName(),x0+28,y,{h:3.4,b:true});
   pg.text('Подпись:',x0+100,y,{h:3,c:'muted'});pg.line(x0+122,y+0.8,AREA.x1,y+0.8,{w:0.25});y+=11;
   pg.text('Дата:',x0,y,{h:3,c:'muted'});pg.text(signDate(),x0+28,y,{h:3.4,b:true});
-  if(!noFrame)pages.forEach((p,i)=>frame(p,i+1,pages.length,objLabel()+', '+a.name+', '+(S.curFloor||1)+' эт.'));return pages}
+  if(!noFrame)pages.forEach((p,i)=>frame(p,i+1,pages.length,objLabel()+', '+a.name+', '+flName(S.curFloor??1)));return pages}
 
 function frame(pg,no,total,obj){pg.rect(20,5,185,287,{w:0.5,layer:'FRAME'});const y=277;pg.line(20,y,205,y,{w:0.5,layer:'FRAME'});
   const cols=[[20,60,'Объект',obj],[80,55,'Документ','Исполнительная схема'],[135,45,'Выполнил',execName()],[180,25,'Лист',no+' из '+total]];
@@ -1587,17 +1614,17 @@ function makeZip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;co
 
 /* saving and sending */
 let dlNS;const getDL=()=>dlNS!==undefined?Promise.resolve(dlNS):(window.claude&&window.claude.use?window.claude.use('downloads').catch(()=>null):Promise.resolve(null)).then(x=>dlNS=x);
-const baseName=()=>('Исполнительная схема '+curApt().name+' '+(S.curFloor||1)+' этаж').replace(/[\\/:*?"<>|]+/g,' ').trim();
+const baseName=()=>('Исполнительная схема '+curApt().name+' '+flName(S.curFloor??1)).replace(/[\\/:*?"<>|]+/g,' ').trim();
 const exMsg=t=>{const m=$('#exMsg');if(m)m.textContent=t};
 async function saveBlob(name,blob){const dl=await getDL();
   if(dl){try{await dl.save({filename:name,data:blob});exMsg('Файл «'+name+'» передан на сохранение');}
     catch(err){const c=err&&err.code;exMsg(c==='declined'?'Сохранение отменено':c==='rate_limited'?'Подождите пару секунд и нажмите ещё раз':'Сохранение недоступно в этом окне: откройте страницу через «Поделиться»')}return}
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);exMsg('Файл «'+name+'» сохранён')}
 /* everything at once: every floor's sheets in one PDF and one DXF, plus the text report of all floors */
-async function allReports(){const f0=S.curFloor||1,fs=floorsOf(S.curApt).filter(f=>S.rooms.some(r=>r.aptId===S.curApt&&flr(r)===f));let pages=[];const txt=[];
+async function allReports(){const f0=(S.curFloor??1),fs=floorsOf(S.curApt).filter(f=>S.rooms.some(r=>r.aptId===S.curApt&&flr(r)===f));let pages=[];const txt=[];
   try{for(const f of(fs.length?fs:[f0])){S.curFloor=f;try{await prep3D()}catch(e){}const ps=buildSheets(true);ps.forEach(p=>p.floor=f);pages=pages.concat(ps);txt.push(repText())}}
   finally{S.curFloor=f0}
-  pages.forEach((p,i)=>frame(p,i+1,pages.length,curApt().name+', '+p.floor+' эт.'));return{pages,txt:txt.join('\n\n——————————\n\n'),floors:fs.length||1}}
+  pages.forEach((p,i)=>frame(p,i+1,pages.length,curApt().name+', '+flName(p.floor)));return{pages,txt:txt.join('\n\n——————————\n\n'),floors:fs.length||1}}
 async function sendAll(){const btns=document.querySelectorAll('.exbtn');btns.forEach(b=>b.disabled=true);exMsg('Собираю все отчёты…');
   try{const {pages,txt,floors}=await allReports();const bn=('Замер '+curApt().name).replace(/[\\/:*?"<>|]+/g,' ').trim();
     const pdf=await makePDF(pages),dxfB=cp1251(makeDXF(pages)),txtB=new TextEncoder().encode(txt);
@@ -1624,8 +1651,8 @@ async function exportFiles(kind){if(kind==='tg')return sendAll();
 
 function renderExec(){const a=curApt(),pages=buildSheets();
   if(aptRooms().length&&!(img3d&&img3d.key===JSON.stringify([aptRooms().map(r=>[r.pts,r.openings,r.wh,r.tile,r.screed,r.name]),curApt().h])))prep3D().then(()=>{if(page==='exec')renderExec()}).catch(()=>{});
-  $('#exec').innerHTML=`<div class="exhead noprint"><div><h1>Исполнительная схема</h1><p class="sub" style="margin:0">${esc(a.name)}, ${S.curFloor||1} этаж: ${pages.length} ${pages.length===1?'лист':pages.length<5?'листа':'листов'} А4</p></div>
-    <div class="exfields"><label>Этаж<select class="f" id="floorSel2">${floorsOf(a.id).map(f=>`<option value="${f}"${f===(S.curFloor||1)?' selected':''}>${f} этаж</option>`).join('')}</select></label>${objApts().length>1?`<label>Квартира<select class="f" id="aptSel2">${objApts().map(x=>`<option value="${x.id}"${x.id===a.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
+  $('#exec').innerHTML=`<div class="exhead noprint"><div><h1>Исполнительная схема</h1><p class="sub" style="margin:0">${esc(a.name)}, ${flName(S.curFloor??1)}: ${pages.length} ${pages.length===1?'лист':pages.length<5?'листа':'листов'} А4</p></div>
+    <div class="exfields"><label>Этаж<select class="f" id="floorSel2">${floorsOf(a.id).map(f=>`<option value="${f}"${f===((S.curFloor??1))?' selected':''}>${flName(f)}</option>`).join('')}</select></label>${objApts().length>1?`<label>Квартира<select class="f" id="aptSel2">${objApts().map(x=>`<option value="${x.id}"${x.id===a.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
       <label>Выполнил<input class="f" data-ex="executor" value="${esc(execName())}"></label>
       <label>Дата<input class="f" data-ex="signDate" value="${esc(signDate())}" style="width:110px"></label></div>
     <div class="row"><button class="btn tape exbtn" data-ex-do="tg">Отправить всё в Telegram</button><button class="btn exbtn" data-ex-do="pdf">Скачать PDF</button><button class="btn exbtn" data-ex-do="dxf">Скачать DXF</button>${U()?'<button class="btn exbtn" data-ex-do="pf">План / факт DXF</button>':''}<button class="btn ghost" id="printBtn">Печать</button></div>
@@ -1641,7 +1668,7 @@ function roomReport(r,idx){const st=stats(r),n=r.pts.length,p=r.pts;
   const angles=p.map((_,i)=>({v:vn(i),a:angleAt(p,i)}));
   return{r,idx,st,walls,ops,angles}}
 function repText(){const a=curApt(),rs=aptRooms();const L=[];let TA=0,TW=0,TC=0,TT=0,TP=0,TS=0,cN=0,TSC=0;
-  L.push('ОТЧЁТ ПО ЗАМЕРАМ');{const o=curObj();L.push('Объект: '+[o.name,o.addr].filter(Boolean).join(', ')+(o.client?'; заказчик: '+o.client:''))}L.push(`${a.name}, ${S.curFloor||1} этаж, высота потолков ${fm(a.h)} м`);L.push(`Выполнил: ${execName()}, дата: ${signDate()}`);L.push('');
+  L.push('ОТЧЁТ ПО ЗАМЕРАМ');{const o=curObj();L.push('Объект: '+[o.name,o.addr].filter(Boolean).join(', ')+(o.client?'; заказчик: '+o.client:''))}L.push(`${a.name}, ${flName(S.curFloor??1)}, высота потолков ${fm(a.h)} м`);L.push(`Выполнил: ${execName()}, дата: ${signDate()}`);L.push('');
   rs.forEach((r,ri)=>{const R=roomReport(r,ri),st=R.st;TA+=st.A;TW+=st.net;if(ceilOn(r)){TC+=st.ceil;cN++}if(tileOn(r)){TT+=st.tileA;TS+=st.stairQ||0}if(scrOn(r))TSC+=st.scrA;if(plinOn(r))TP+=st.plinth;
     L.push(`${ri+1}. ${r.name.toUpperCase()}`);
     L.push(`Пол: ${fmt(st.A)} м²`);L.push(`Периметр: ${fmt(st.per)} м`);
@@ -1661,8 +1688,8 @@ function repText(){const a=curApt(),rs=aptRooms();const L=[];let TA=0,TW=0,TC=0,
   if(cN)L.push(`Потолок: ${fmt(TC)} м² (комнат: ${cN})`);if(TSC)L.push(`Стяжка: ${fmt(TSC)} м²`);if(TT)L.push(`Кафель (пол): ${fmt(TT)} м²`);if(TS)L.push(`Ступени: ${TS} шт.`);if(TP)L.push(`Плинтус: ${fmt(TP)} м`);
   return L.join('\n')}
 function renderRep(){const a=curApt(),rs=aptRooms();let TA=0,TW=0,TC=0,TT=0,TP=0,TS=0,cN=0,TSC=0;
-  let h=`<div class="exhead noprint"><div><h1>Отчёт по замерам</h1><p class="sub" style="margin:0">${esc(a.name)}, ${S.curFloor||1} этаж: ${rs.length} помещ., высота потолков ${fm(a.h)} м. Выполнил ${esc(execName())}, ${esc(signDate())}</p></div>
-    <div class="exfields"><label>Этаж<select class="f" id="floorSel2">${floorsOf(a.id).map(f=>`<option value="${f}"${f===(S.curFloor||1)?' selected':''}>${f} этаж</option>`).join('')}</select></label>${objApts().length>1?`<label>Квартира<select class="f" id="aptSel2">${objApts().map(x=>`<option value="${x.id}"${x.id===a.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}</div>
+  let h=`<div class="exhead noprint"><div><h1>Отчёт по замерам</h1><p class="sub" style="margin:0">${esc(a.name)}, ${flName(S.curFloor??1)}: ${rs.length} помещ., высота потолков ${fm(a.h)} м. Выполнил ${esc(execName())}, ${esc(signDate())}</p></div>
+    <div class="exfields"><label>Этаж<select class="f" id="floorSel2">${floorsOf(a.id).map(f=>`<option value="${f}"${f===((S.curFloor??1))?' selected':''}>${flName(f)}</option>`).join('')}</select></label>${objApts().length>1?`<label>Квартира<select class="f" id="aptSel2">${objApts().map(x=>`<option value="${x.id}"${x.id===a.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}</div>
     <div class="row"><button class="btn tape exbtn" id="repTg">Отправить всё в Telegram</button><button class="btn exbtn" id="repTxt">Скачать .txt</button><button class="btn" id="repCopy">Скопировать текстом</button></div>
     <p class="saved" id="exMsg" style="margin:0"></p></div>`;
   if(!rs.length)h+=`<p class="sub">В квартире пока нет комнат.</p>`;
@@ -1686,7 +1713,7 @@ function renderRep(){const a=curApt(),rs=aptRooms();let TA=0,TW=0,TC=0,TT=0,TP=0
     <div><span>Пол</span><b>${fmt(TA)} м²</b></div><div><span>Стены под отделку</span><b>${fmt(TW)} м²</b></div>
     <div><span>Потолок</span><b>${cN?fmt(TC)+' м²':'—'}</b></div>${TSC?`<div><span>Стяжка</span><b>${fmt(TSC)} м²</b></div>`:''}${TT?`<div><span>Кафель (пол)</span><b>${fmt(TT)} м²</b></div>`:''}${TS?`<div><span>Ступени</span><b>${TS} шт.</b></div>`:''}${TP?`<div><span>Плинтус</span><b>${fmt(TP)} м</b></div>`:''}</div></section>`;
   $('#rep').innerHTML=h}
-async function repSend(kind){if(kind==='tg')return sendAll();const txt=repText(),bn=('Отчёт '+curApt().name+' '+(S.curFloor||1)+' этаж').replace(/[\\/:*?"<>|]+/g,' ').trim();
+async function repSend(kind){if(kind==='tg')return sendAll();const txt=repText(),bn=('Отчёт '+curApt().name+' '+flName(S.curFloor??1)).replace(/[\\/:*?"<>|]+/g,' ').trim();
   if(kind==='copy'){try{await navigator.clipboard.writeText(txt);exMsg('Отчёт скопирован')}catch(e){exMsg('Не удалось скопировать: браузер запретил доступ к буферу')}return}
   const blob=new Blob([txt],{type:'text/plain;charset=utf-8'});
   if(kind==='tg'&&navigator.share){try{const f=new File([blob],bn+'.txt',{type:'text/plain'});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:bn});else await navigator.share({title:bn,text:txt});exMsg('Выберите Telegram в меню «Поделиться»');return}catch(e){if(e&&e.name==='AbortError'){exMsg('Отправка отменена');return}}}
@@ -1735,7 +1762,7 @@ function renderAll(){
   document.querySelectorAll('.tools [data-draw]').forEach(b=>b.classList.toggle('on',mode==='draw'&&drawTarget===b.dataset.draw));
   $('#snapAng').checked=!!S.snapAng;{const sc=$('#strictChk');if(sc)sc.checked=!!S.strict}$('#undoBtn').disabled=!undoStack.length;$('#undoTool').disabled=!undoStack.length;$('#redoTool').disabled=!redoStack.length;
   $('#b2d').classList.toggle('on',!is3d);$('#b3d').classList.toggle('on',is3d);
-  $('#flLab').textContent=(S.curFloor||1)+' этаж';$('#flDown').disabled=(S.curFloor||1)<=1;
+  $('#flLab').textContent=flName(S.curFloor??1);$('#flDown').disabled=((S.curFloor??1))<=0;
   {const r0=cur();$('#tileTools').hidden=!(page==='plan'&&r0&&floorOn(r0));$('#stairBtn').hidden=!(r0&&tileOn(r0))}
   applyPanels();if(!meas)renderMBar();
   if(page==='plan'){renderSide();renderRight();if(is3d){build3d(false);render3d()}else renderPlan()}
@@ -1818,7 +1845,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     case 'undLoad':$('#dxfFile').click();break;
     case 'undTog':{const u=U();if(!u){$('#dxfFile').click();break}u.show=!u.show;u.dim=!!meas&&u.show;saveUnder();renderPlan();toast(u.show?'Чертёж показан':'Чертёж скрыт');break}
     case 'undShow':{const u=U();if(u){u.show=!u.show;u.dim=false;saveUnder();renderAll()}break}
-    case 'undDel':{if(U()){delete UND[ukey()];saveUnder();renderAll();toast('Чертёж удалён с этого этажа')}break}
+    case 'undDel':{if(U()){delete UND[U().key||ukey()];saveUnder();renderAll();toast('Чертёж удалён с этого этажа')}break}
     case 'diagTool':startDiag();break;
     case 'newObj':{const ob={id:uid(),name:'Объект '+(S.objs.length+1),addr:'',client:''};const a={id:uid(),name:'Квартира 1',h:270,objId:ob.id};S.objs.push(ob);S.apts.push(a);S.curObj=ob.id;S.curApt=a.id;S.cur=null;S.curFloor=1;selWall=selV=null;commit();fit();renderAll();toast('Новый объект создан');break}
     case 'delObj':{if(S.objs.length<2)break;const id=S.curObj,ids=new Set(S.apts.filter(a=>a.objId===id).map(a=>a.id));S.objs=S.objs.filter(o=>o.id!==id);S.apts=S.apts.filter(a=>!ids.has(a.id));S.rooms=S.rooms.filter(x=>!ids.has(x.aptId));S.curObj=S.objs[0].id;S.curApt=objApts()[0].id;S.cur=null;S.curFloor=1;commit();fit();renderAll();break}
@@ -1837,9 +1864,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     case 'gCancel':dg=null;renderAll();break;
     case 'flMeasAll':{const ids=aptRooms().map(x=>x.id);if(!ids.length)break;const id=ids.shift();pickRoom(id);startMeasure(0);if(meas)meas.chain=ids;break}
     case 'flNew':{const fs=floorsOf(S.curApt);S.curFloor=Math.max(...fs)+1;S.cur=null;selWall=selV=null;wm=null;commit();fit();renderPlan();break}
-    case 'flUp':S.curFloor=(S.curFloor||1)+1;S.cur=null;selWall=selV=null;wm=null;meas=null;persist();renderAll();break;
-    case 'flDown':if((S.curFloor||1)>1){S.curFloor=(S.curFloor||1)-1;S.cur=null;selWall=selV=null;wm=null;meas=null;persist();renderAll()}break;
-    case 'flCopy':{const src=aptRooms();if(!src.length)break;let t=(S.curFloor||1)+1;while(S.rooms.some(x=>x.aptId===S.curApt&&flr(x)===t))t++;
+    case 'flUp':S.curFloor=((S.curFloor??1))+1;S.cur=null;selWall=selV=null;wm=null;meas=null;persist();renderAll();break;
+    case 'flDown':if(((S.curFloor??1))>0){S.curFloor=((S.curFloor??1))-1;S.cur=null;selWall=selV=null;wm=null;meas=null;persist();renderAll()}break;
+    case 'flCopy':{const src=aptRooms();if(!src.length)break;let t=((S.curFloor??1))+1;while(S.rooms.some(x=>x.aptId===S.curApt&&flr(x)===t))t++;
       const copies=src.map(r0=>{const c=JSON.parse(JSON.stringify(r0));c.id=uid();c.floor=t;c.copied=true;c.closeMeas='';c.mw=[];(c.openings||[]).forEach(o=>o.id=uid());(c.tgaps||[]).forEach(g=>g.id=uid());(c.stairs||[]).forEach(x=>x.id=uid());(c.adj||[]).forEach(x=>x.id=uid());return c});
       S.rooms.push(...copies);S.curFloor=t;S.cur=copies[0].id;openL=false;commit();fit();const ids=copies.map(c=>c.id);const id=ids.shift();pickRoom(id);startMeasure(0);if(meas)meas.chain=ids;break}
     case 'repCopy':repSend('copy');break;
@@ -1879,6 +1906,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset,r=cur();
   if(d.os){OS()[d.os]=t.checked;persist();return}
   if(t.id==='floorSel'||t.id==='floorSel2'){S.curFloor=+t.value;S.cur=null;selWall=selV=null;wm=null;meas=null;persist();renderAll();if(page==='plan'){fit();renderPlan()}return}
   if(t.id==='dxfFile'){const fl=t.files&&t.files[0];t.value='';if(fl)importDXF(fl).catch(err=>toast('Не удалось прочитать DXF: '+(err&&err.message||err),true));return}
+  if(d.uup){const u=U();if(u){const v=parseInt(t.value,10);u.upTo=isNaN(v)?null:v;saveUnder();renderPlan()}return}
   if(d.ulay!=null){const u=U();if(u&&u.L[d.ulay]){u.L[d.ulay].on=t.checked;u._d=null;u._f=null;u._fh=null;saveUnder();renderPlan()}return}
   if(t.id==='strictChk'){S.strict=t.checked;persist();renderPlan();renderMBar();toast(t.checked?'Строго по форме: фигура не меняется, расхождения — разрывами':'Обычный режим: фигура подстраивается под замер');return}
   if(t.id==='luSel'){S.lu=t.value;persist();return}
