@@ -184,6 +184,7 @@ line.ghost{stroke:var(--tape);stroke-width:9;stroke-dasharray:6 4;opacity:.95;po
 #kb button.on{outline:2px solid var(--tape)}
 #kb button:active{filter:brightness(.85)}
 #kb.num{max-width:520px;margin:0 auto}
+#kbFab{position:fixed;right:10px;top:calc(64px + env(safe-area-inset-top));z-index:50;width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:24px;box-shadow:0 4px 16px rgba(0,0,0,.2);-webkit-tap-highlight-color:transparent}
 body.kbOn .mbar{bottom:calc(var(--kbh,0px) + 8px)}
 body.kbOn aside.l,body.kbOn aside.r{padding-bottom:calc(var(--kbh,0px) + 20px)}
 .mb-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
@@ -335,6 +336,7 @@ tr.tot td{font-weight:700;border-bottom:0}
         </div>
         <div class="chipbox">
           <label class="chk"><input type="checkbox" id="snapAng"> 90°</label>
+          <label class="chk" title="Замер не меняет форму: несовпадения показываются разрывами"><input type="checkbox" id="strictChk"> Строго по форме</label>
           <button class="snapbtn" id="snapBtn">Привязки ▾</button>
         </div>
         <div class="seg">
@@ -494,7 +496,7 @@ const uv=(a,b)=>{const L=dist(a,b)||1;return{x:(b.x-a.x)/L,y:(b.y-a.y)/L}};
 function measureWall(r,i,L,dir){const p=r.pts,n=p.length,j=(i+1)%n;r.mw=r.mw||[];r.ml=r.ml||[];if(!(L>0))return true;dir=dir<0?-1:1;
   const F=new Set();for(let k=0;k<n;k++)if(r.mw[k]&&k!==i){F.add(k);F.add((k+1)%n)}
   let fv=dir>0?i:j,mv=dir>0?j:i;if(F.has(mv)&&!F.has(fv)){const t=fv;fv=mv;mv=t;dir=-dir}
-  r.mw[i]=true;r.ml[i]=L;if(F.has(mv))return false;
+  r.mw[i]=true;r.ml[i]=L;if(S.strict)return Math.abs(dist(p[i],p[j])-L)<=1;if(F.has(mv))return false;
   const A=p[fv],B=p[mv],L0=dist(A,B);if(L0<0.01)return true;const ux=(B.x-A.x)/L0,uy=(B.y-A.y)/L0,d=L-L0;
   F.add(fv);let k=mv;for(let s=0;s<n&&!F.has(k);s++){p[k]={x:p[k].x+ux*d,y:p[k].y+uy*d};k=md_(k+dir,n)}
   return true}
@@ -565,8 +567,11 @@ function finalize(m,q){let n=0,detail='';const b=q.base;
   if(!isFinite(n))n=0;return{n,detail,unit:UNIT[m.kind],cost:n*(+m.price||0)}}
 
 /* ---------- shared svg pieces ---------- */
-function gapSVG(r){if(meas&&!meas.fin&&r===cur())return'';const G=gaps(r);if(!G.length)return'';const n=r.pts.length;
-  return G.map(g=>{const A=toS(r.pts[g.i]),B=toS(r.pts[(g.i+1)%n]),o=outward(r.pts,g.i);return`<line class="gapw" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`+chip((A.x+B.x)/2+o.x*50,(A.y+B.y)/2+o.y*50,'разрыв '+fmt(g.g,1,0)+' см','gapc',0)}).join('')}
+function gapSVG(r){if(meas&&!meas.fin&&r===cur()&&!S.strict)return'';const G=gaps(r);if(!G.length)return'';const n=r.pts.length;
+  return G.map(g=>{const a=r.pts[g.i],b=r.pts[(g.i+1)%n],o=outward(r.pts,g.i),ml=r.ml&&r.ml[g.i];let A=toS(a);const B=toS(b);
+    if(g.perp<1&&ml){const u=uv(a,b),M=toS({x:a.x+u.x*ml,y:a.y+u.y*ml});const end=ml<dist(a,b)?B:M,st=ml<dist(a,b)?M:B;
+      return`<line class="selw" style="stroke:#2A9D5B;stroke-width:6" x1="${A.x}" y1="${A.y}" x2="${(ml<dist(a,b)?M:B).x}" y2="${(ml<dist(a,b)?M:B).y}"/><line class="gapw" x1="${st.x}" y1="${st.y}" x2="${end.x}" y2="${end.y}"/><circle cx="${M.x}" cy="${M.y}" r="5" fill="#E5322D"/>`+chip((st.x+end.x)/2+o.x*50,(st.y+end.y)/2+o.y*50,(g.dl>0?'короче ':'длиннее ')+fmt(Math.abs(g.dl),1,0)+' см','gapc',0)}
+    return`<line class="gapw" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`+chip((A.x+B.x)/2+o.x*50,(A.y+B.y)/2+o.y*50,'разрыв '+fmt(g.g,1,0)+' см','gapc',0)}).join('')}
 function diagSVG(r){const n=r.pts.length;return(r.diags||[]).filter(d=>d.a<n&&d.b<n).map(d=>{const A=toS(r.pts[d.a]),B=toS(r.pts[d.b]);return`<line class="diag" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`+chip((A.x+B.x)/2,(A.y+B.y)/2,'⌀ '+fm(d.L),'dgc',readable(Math.atan2(B.y-A.y,B.x-A.x)/D))}).join('')}
 function chip(x,y,txt,cls,angle){const w=txt.length*7.2+12;return`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(angle||0).toFixed(2)})" class="${cls}"><rect x="${-w/2}" y="-10" width="${w}" height="20" rx="4"/><text y="4.5" text-anchor="middle">${txt}</text></g>`}
 const readable=a=>{if(a>90)a-=180;if(a<-90)a+=180;return a};
@@ -881,7 +886,7 @@ function renderMBar(){const b=$('#mbar');if(!b)return;const prevK=b.dataset.k;b.
     const nxt=meas.chain&&meas.chain.length?(S.rooms.find(x=>x.id===meas.chain[0])||{}).name||'':'';
     b.innerHTML=`<div class="mb-h"><span class="mb-t">Замер «${esc(r.name)}» окончен</span></div><div class="mb-s" style="margin:0 0 8px">${t}${nxt?`<br>Сейчас откроется: «${esc(nxt)}»…`:''}</div><div class="row" style="flex-wrap:wrap"><button class="btn" id="mBack">← Назад</button><button class="btn" id="mDiag">Диагональ</button><button class="btn" id="mTpl">В образцы</button>${nxt?`<button class="btn tape" id="mNextRoom">Дальше →</button><button class="btn" id="mDone">Закончить</button>`:'<button class="btn tape" id="mDone">Готово</button>'}</div>`;return}
   const j=(i+1)%n,L=dist(r.pts[i],r.pts[j]),last=meas.done.length===n-1,val=last?'':fm(L);
-  b.innerHTML=`<div class="mb-h"><span class="mb-t">Стена ${vn(i)}–${vn(j)}${last?', контрольная':''}</span><span class="mb-s">${meas.done.length+1} из ${n}${isCW(r,meas.dir)?', по часовой ↻':', против часовой ↺'}</span></div>
+  b.innerHTML=`<div class="mb-h"><span class="mb-t">Стена ${vn(i)}–${vn(j)}${last?', контрольная':''}</span><span class="mb-s">${S.strict?'строго · ':''}${meas.done.length+1} из ${n}${isCW(r,meas.dir)?', по часовой ↻':', против часовой ↺'}</span></div>
   <div class="row"><button class="btn" id="mBack"${meas.done.length?'':' disabled'}>← Назад</button><input id="mIn" class="f mbig" enterkeyhint="next" inputmode="decimal" autocomplete="off" value="${esc(val)}" placeholder="${fm(L)}" aria-label="Длина стены, м"><button class="btn tape" id="mNext">Записать</button></div>
   <div class="mb-s">${last?`По чертежу ${fm(L)} м. Измерьте: если не сойдётся, разрыв замигает красным.`:'Измерьте лазером: значение запишется само и откроется следующая стена (пунктир).'} <button class="linkbtn" id="mFlip">Сменить направление</button>&nbsp;&nbsp;<button class="linkbtn" id="mDone">Закончить</button></div>`}
 /* ---------- new room: height first, then wall by wall from a point (laser) ---------- */
@@ -1100,7 +1105,7 @@ function startMeasure(i){const r=cur();if(!r)return;wm=null;placing=null;om=null
 function nextRoomInChain(){if(!meas||!meas.chain||!meas.chain.length)return;const ch=meas.chain.slice();const id=ch.shift();pickRoom(id);startMeasure(0);if(meas)meas.chain=ch}
 function finishMeasure(){meas=null;selWall=null;{const u=U();if(u&&u.dim){u.dim=false;u.show=false;saveUnder();toast('Замер окончен: чертёж скрыт, остался факт. «Чертёж» в инструментах вернёт его')}}commit();renderAll()}
 function submitMeas(){const inp=$('#mIn'),r=cur();if(!inp||!meas||!r)return;clearTimeout(mT);const n=r.pts.length,i=meas.i,v=parseLaser(inp.value);
-  if(v>0){const ok=measureWall(r,i,v*100,meas.dir);beep();toast(ok?'Записано: '+fmt(v,3,2)+' м':'Контроль: '+fmt(v,3,2)+' м')}
+  if(v>0){const ok=measureWall(r,i,v*100,meas.dir);beep();toast(ok?'Записано: '+fmt(v,3,2)+' м':(S.strict?'Не совпало с формой: ':'Контроль: ')+fmt(v,3,2)+' м',!ok&&S.strict)}
   if(!meas.done.includes(i))meas.done.push(i);const nx=nextWall(n);
   if(nx<0){meas.fin=true;selWall=null;r.copied=false;const G=gaps(r);if(G.length)toast('Разрыв '+fmt(G[0].g,1,0)+' см: стена '+vn(G[0].i)+'–'+vn((G[0].i+1)%n),true);
     if(meas.chain&&meas.chain.length){const m0=meas;setTimeout(()=>{if(meas===m0&&meas.fin)safe(nextRoomInChain)},G.length?2600:1000)}}
@@ -1276,7 +1281,7 @@ function renderSide(){const r=cur(),a=curApt(),rs=aptRooms();
     :`<div class="row"><button class="btn tape" id="undLoad">Загрузить план DXF</button></div><p class="note">План из AutoCAD ляжет бледным фоном на этот этаж. «+ Комната» → нажмите внутри комнаты на чертеже: контур возьмётся с плана, а вы мерите стены лазером. Где факт отличается, чертится факт.</p>`}`}
   h+=`<h2>Лазер</h2><div class="fld"><span>Лазер отдаёт</span><select class="f" id="luSel">${[['auto','авто'],['m','метры'],['mm','миллиметры'],['cm','сантиметры']].map(([v,l])=>`<option value="${v}"${(S.lu||'auto')===v?' selected':''}>${l}</option>`).join('')}</select></div>
   <label class="chk"><input type="checkbox" id="beepChk"${S.beep!==false?' checked':''}> Звук и вибрация после записи</label>
-  <label class="chk"><input type="checkbox" id="kbChk"${S.kb!==false?' checked':''}> Своя клавиатура (цифры с запятой, РУС/ЛАТ)</label>`;
+  <label class="chk"><input type="checkbox" id="kbChk"${S.kb!==false?' checked':''}> Своя клавиатура по кнопке ⌨ (цифры с запятой, РУС/ЛАТ)</label>`;
   h+=`<h2>Данные</h2>${wipeAsk?`<div class="newapt" style="border-color:var(--bad)"><b>Удалить все квартиры, этажи, комнаты и замеры?</b><p class="note" style="margin:4px 0 8px">Сразу после удаления всё можно вернуть кнопкой ↶ «Назад».</p>
     <div class="row"><button class="btn del" id="wipeYes" style="background:var(--bad);color:#fff">Да, удалить всё</button><button class="btn ghost" id="wipeNo">Отмена</button></div></div>`
     :`<button class="btn del" id="wipeAll" style="background:var(--bad);color:#fff;border-color:var(--bad)">Удалить всё</button>`}`;
@@ -1728,7 +1733,7 @@ function renderAll(){
   $('#vPlan').hidden=page!=='plan';$('#vEst').hidden=page!=='est';$('#vRep').hidden=page!=='rep';$('#vMat').hidden=page!=='mat';$('#vExec').hidden=page!=='exec';
   document.querySelectorAll('.tools [data-mode]').forEach(b=>b.classList.toggle('on',mode==='select'&&!is3d&&!meas));$('#measBtn').classList.toggle('on',!!meas);
   document.querySelectorAll('.tools [data-draw]').forEach(b=>b.classList.toggle('on',mode==='draw'&&drawTarget===b.dataset.draw));
-  $('#snapAng').checked=!!S.snapAng;$('#undoBtn').disabled=!undoStack.length;$('#undoTool').disabled=!undoStack.length;$('#redoTool').disabled=!redoStack.length;
+  $('#snapAng').checked=!!S.snapAng;{const sc=$('#strictChk');if(sc)sc.checked=!!S.strict}$('#undoBtn').disabled=!undoStack.length;$('#undoTool').disabled=!undoStack.length;$('#redoTool').disabled=!redoStack.length;
   $('#b2d').classList.toggle('on',!is3d);$('#b3d').classList.toggle('on',is3d);
   $('#flLab').textContent=(S.curFloor||1)+' этаж';$('#flDown').disabled=(S.curFloor||1)<=1;
   {const r0=cur();$('#tileTools').hidden=!(page==='plan'&&r0&&floorOn(r0));$('#stairBtn').hidden=!(r0&&tileOn(r0))}
@@ -1875,6 +1880,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset,r=cur();
   if(t.id==='floorSel'||t.id==='floorSel2'){S.curFloor=+t.value;S.cur=null;selWall=selV=null;wm=null;meas=null;persist();renderAll();if(page==='plan'){fit();renderPlan()}return}
   if(t.id==='dxfFile'){const fl=t.files&&t.files[0];t.value='';if(fl)importDXF(fl).catch(err=>toast('Не удалось прочитать DXF: '+(err&&err.message||err),true));return}
   if(d.ulay!=null){const u=U();if(u&&u.L[d.ulay]){u.L[d.ulay].on=t.checked;u._d=null;u._f=null;u._fh=null;saveUnder();renderPlan()}return}
+  if(t.id==='strictChk'){S.strict=t.checked;persist();renderPlan();renderMBar();toast(t.checked?'Строго по форме: фигура не меняется, расхождения — разрывами':'Обычный режим: фигура подстраивается под замер');return}
   if(t.id==='luSel'){S.lu=t.value;persist();return}
   if(t.id==='beepChk'){S.beep=t.checked;persist();if(t.checked)beep();return}
   if(t.id==='kbChk'){S.kb=t.checked;persist();kbApply();return}
@@ -1954,20 +1960,24 @@ function kbRender(){const k=KB.el;if(!k)return;const b=(ch,cls,lab)=>`<button ty
     k.innerHTML=L.map((row,i)=>`<div class="kr">${i===2?b('SH','k2'+(KB.shift?' on':''),'⇧'):''}${[...row].map(c=>b(cs(c))).join('')}${i===2?b('BS','k2','⌫'):''}</div>`).join('')+
     `<div class="kr">${b('123','k2','123')}${b('LANG','k2',KB.lat?'РУС':'LAT')}${b(' ','','пробел').replace('<button','<button style="flex:4 1 0"')}${b('-','','-')}${b(',',''  ,',')}${b('OK','ok','OK')}</div>`}
   requestAnimationFrame(()=>{document.body.style.setProperty('--kbh',(k.offsetHeight||0)+'px')})}
-function kbShow(t){if(S.kb===false||t.dataset.sys)return;clearTimeout(KB.hideT);if(!KB.el){KB.el=document.createElement('div');KB.el.id='kb';document.body.appendChild(KB.el)}
+function kbShow(t){if(S.kb===false||t.dataset.sys)return;clearTimeout(KB.hideT);KB.inp=t;
+  if(!KB.fab){KB.fab=document.createElement('button');KB.fab.type='button';KB.fab.id='kbFab';KB.fab.textContent='⌨';KB.fab.setAttribute('aria-label','Показать клавиатуру');document.body.appendChild(KB.fab)}
+  if(KB.el&&!KB.el.hidden)kbOpen(t);else KB.fab.hidden=false}
+function kbOpen(t){if(!KB.el){KB.el=document.createElement('div');KB.el.id='kb';document.body.appendChild(KB.el)}if(KB.fab)KB.fab.hidden=true;
   const im=t.dataset.im||'';KB.inp=t;KB.mode=(im==='decimal'||im==='numeric'||t.type==='number')?'num':'txt';KB.shift=KB.mode==='txt'&&!t.value;KB.el.hidden=false;document.body.classList.add('kbOn');kbRender();
   setTimeout(()=>{try{const r=t.getBoundingClientRect(),kh=KB.el.offsetHeight;if(r.bottom>innerHeight-kh-8)t.scrollIntoView({block:'center'})}catch(e){}},50)}
 function kbPrep(t){if(S.kb!==false&&kbEligible(t)&&t.dataset.im==null){t.dataset.im=t.getAttribute('inputmode')||'';t.setAttribute('inputmode','none')}}
-function kbHide(){if(KB.el)KB.el.hidden=true;document.body.classList.remove('kbOn');document.body.style.setProperty('--kbh','0px');KB.inp=null}
+function kbHide(){if(KB.el)KB.el.hidden=true;if(KB.fab)KB.fab.hidden=true;document.body.classList.remove('kbOn');document.body.style.setProperty('--kbh','0px');KB.inp=null}
 function kbIns(t,s){const a=t.selectionStart??t.value.length,z=t.selectionEnd??a;try{t.setRangeText(s,a,z,'end')}catch(e){t.value+=s}t.dispatchEvent(new InputEvent('input',{bubbles:true,data:s,inputType:'insertText'}))}
 document.addEventListener('focusin',e=>{const t=e.target;if(!kbEligible(t))return;kbPrep(t);if(t.dataset.im!=null)kbShow(t)});
 document.addEventListener('focusout',e=>{const t=e.target;if(KB.sysT)return;if(t&&t.dataset&&t.dataset.sys){delete t.dataset.sys;t.setAttribute('inputmode','none')}
   KB.hideT=setTimeout(()=>{const a=document.activeElement;if(!(a&&kbEligible(a)&&a.dataset.im!=null))kbHide()},120)});
+document.addEventListener('pointerdown',e=>{const f=e.target.closest&&e.target.closest('#kbFab');if(!f)return;e.preventDefault();e.stopPropagation();const t=KB.inp;if(t&&t.isConnected){if(document.activeElement!==t)t.focus({preventScroll:true});kbOpen(t)}},true);
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#kb button');if(!b)return;e.preventDefault();const t=KB.inp;
   if(!t||!t.isConnected){kbHide();return}const k=b.dataset.k;if(document.activeElement!==t)t.focus({preventScroll:true});
   if(k==='BS'){const a=t.selectionStart??t.value.length,z=t.selectionEnd??a;if(a===z&&a>0)t.setRangeText('',a-1,a,'end');else t.setRangeText('',a,z,'end');t.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));return}
   if(k==='OK'){const ev=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});t.dispatchEvent(ev);if(!ev.defaultPrevented)t.blur();return}
-  if(k==='HIDE'){t.blur();kbHide();return}
+  if(k==='HIDE'){if(KB.el)KB.el.hidden=true;document.body.classList.remove('kbOn');document.body.style.setProperty('--kbh','0px');if(KB.fab)KB.fab.hidden=false;return}
   if(k==='ABC'){KB.mode='txt';kbRender();return}if(k==='123'){KB.mode='num';kbRender();return}
   if(k==='LANG'){KB.lat=!KB.lat;kbRender();return}if(k==='SH'){KB.shift=!KB.shift;kbRender();return}
   if(k==='SYS'){t.dataset.sys='1';t.setAttribute('inputmode',t.dataset.im||'decimal');kbHide();KB.sysT=true;t.blur();setTimeout(()=>{t.focus();KB.sysT=false},80);return}
