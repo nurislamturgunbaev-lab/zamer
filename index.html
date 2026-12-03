@@ -10,7 +10,6 @@
 <meta name="apple-mobile-web-app-title" content="Замер">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -176,6 +175,17 @@ line.ghost{stroke:var(--tape);stroke-width:9;stroke-dasharray:6 4;opacity:.95;po
 .opgrid label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
 .opgrid input,.opgrid select{width:100%}
 .mbar .row{flex-wrap:nowrap}
+#kb{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:6px 4px calc(6px + env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#kb .kr{display:flex;gap:4px;margin:4px 0;justify-content:center}
+#kb button{flex:1 1 0;min-width:0;height:46px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font:600 19px "Golos Text",system-ui,sans-serif;padding:0;-webkit-tap-highlight-color:transparent}
+#kb.num button{height:46px;font-size:22px}
+#kb button.k2{background:var(--floor2);font-size:15px}
+#kb button.ok{background:var(--tape);color:var(--onTape);border-color:var(--tape)}
+#kb button.on{outline:2px solid var(--tape)}
+#kb button:active{filter:brightness(.85)}
+#kb.num{max-width:520px;margin:0 auto}
+body.kbOn .mbar{bottom:calc(var(--kbh,0px) + 8px)}
+body.kbOn aside.l,body.kbOn aside.r{padding-bottom:calc(var(--kbh,0px) + 20px)}
 .mb-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
 .mb-t{font-weight:700;font-size:16px}
 .mb-s{color:var(--muted);font-size:13px;margin-top:6px}
@@ -209,6 +219,13 @@ input.mbig{flex:1;font-size:22px;font-weight:600;text-align:center;padding:6px 8
 .oth{opacity:.55}
 .nextw{stroke:var(--tape);stroke-width:4;stroke-dasharray:7 6;opacity:.75}
 .hit{stroke:transparent;stroke-width:18;cursor:pointer}.selw{stroke:var(--tape);stroke-width:6}
+.under{pointer-events:none}.under path{stroke:#2F6FB0;stroke-width:1.3;fill:none;opacity:.9}.under text{fill:#2F6FB0;opacity:.85;font-family:"Golos Text",system-ui,sans-serif}
+.under.dim path{opacity:.38}.under.dim text{opacity:.3}
+.mesw{stroke:#FF4D00;stroke-width:9;stroke-linecap:round;filter:drop-shadow(0 0 5px #FF4D00)}
+.gapw{stroke:#E5322D;stroke-width:5;stroke-dasharray:10 7;fill:none;pointer-events:none;animation:gblink .9s steps(2,start) infinite}
+@keyframes gblink{50%{opacity:.12}}
+.gapc rect{fill:#E5322D;stroke:none}.gapc text{fill:#fff;font:700 12px "Golos Text",system-ui,sans-serif}
+.diag{stroke:#7B5BD6;stroke-width:2;stroke-dasharray:6 5;pointer-events:none}.dgc rect{fill:#7B5BD6}.dgc text{fill:#fff;font:600 12px "Golos Text",system-ui,sans-serif}
 .cut{stroke:var(--floor);stroke-width:8}.cut2{stroke:var(--floor2);stroke-width:6}
 .sym{stroke:var(--wall);stroke-width:1.5;fill:none}
 .dm rect{fill:var(--panel);stroke:var(--line)}.dm text{fill:var(--dim);font:600 12px "Golos Text",system-ui,sans-serif}
@@ -294,7 +311,7 @@ tr.tot td{font-weight:700;border-bottom:0}
         <button class="btn" id="tpBtn" aria-expanded="false">Инструменты ▾</button>
       </div>
       <div class="seg main">
-        <button class="btn tape" data-draw="new">+ Комната</button>
+        <button class="btn tape" id="walkBtn">+ Комната</button>
       </div>
       <button class="btn del" id="delTool" hidden title="Удалить выбранное (Delete)">Удалить</button>
       <div class="toolpanel" id="toolPanel" hidden>
@@ -305,6 +322,8 @@ tr.tot td{font-weight:700;border-bottom:0}
           <button class="btn" id="adjBtn" title="Дополнительные площади: добавить">+ м²</button>
           <button class="btn" id="subBtn" title="Вычесть площадь из пола комнаты (колонна, шахта, короб)">− м²</button>
           <button class="btn" data-draw="redo">Перерисовать</button>
+          <button class="btn" id="undTog" title="Чертёж AutoCAD: загрузить, показать или скрыть">Чертёж</button>
+          <button class="btn" id="diagTool" title="Измерить диагональ, чтобы уточнить углы">Диагональ</button>
         </div>
         <div class="seg">
           <button class="btn icon hist" id="undoTool" title="Назад (Ctrl+Z)" aria-label="Назад">↶</button>
@@ -332,6 +351,7 @@ tr.tot td{font-weight:700;border-bottom:0}
     </div>
     <div class="hint" id="hint" hidden></div>
     <div class="mbar" id="mbar" hidden></div>
+    <input type="file" id="dxfFile" accept=".dxf,.dwg,application/dxf" hidden>
     <div class="toast" id="toast" hidden></div>
     <div class="snappop" id="snapPop" hidden></div>
   </div>
@@ -400,7 +420,8 @@ function initState(){
   r1.openings=[{id:uid(),wall:3,type:'door',w:80,h:200,sill:0,off:40},{id:uid(),wall:0,type:'window',w:150,h:150,sill:85,off:150}];
   const r2=newRoom(a,'Кухня',[{x:452,y:0},{x:772,y:0},{x:772,y:280},{x:464.6,y:280}]);r2.fin={tile:true,pr:true,pnt:true,cp:true,pli:true};
   r2.openings=[{id:uid(),wall:1,type:'window',w:130,h:145,sill:90,off:75}];
-  return{apts:[a],rooms:[r1,r2],mats:defaultMaterials(),cur:r1.id,curApt:a.id,snapAng:true,grid5:false};
+  const ob={id:uid(),name:'Объект 1',addr:'',client:''};a.objId=ob.id;
+  return{objs:[ob],curObj:ob.id,apts:[a],rooms:[r1,r2],mats:defaultMaterials(),cur:r1.id,curApt:a.id,snapAng:true,grid5:false};
 }
 function migrate(s){
   if(!s||!Array.isArray(s.rooms))return null;
@@ -412,7 +433,10 @@ function migrate(s){
     s.curApt=a.id}
   s.rooms.forEach(r=>{if(!Array.isArray(r.wh))r.wh=r.pts.map(()=>null);while(r.wh.length<r.pts.length)r.wh.push(null);r.wh.length=r.pts.length;
     if(!r.aptId||!s.apts.find(a=>a.id===r.aptId))r.aptId=s.apts[0].id;if(!r.fin)r.fin={};if(!r.adj)r.adj=[];if(!r.openings)r.openings=[]});
-  if(!s.apts.find(a=>a.id===s.curApt))s.curApt=s.apts[0].id;
+  if(!Array.isArray(s.objs)||!s.objs.length){s.objs=[{id:uid(),name:'Объект 1',addr:'',client:''}]}
+  s.apts.forEach(a=>{if(!a.objId||!s.objs.find(o=>o.id===a.objId))a.objId=s.objs[0].id});
+  if(!s.objs.find(o=>o.id===s.curObj))s.curObj=(s.apts.find(a=>a.id===s.curApt)||s.apts[0]).objId;
+  if(!s.apts.find(a=>a.id===s.curApt&&a.objId===s.curObj))s.curApt=(s.apts.find(a=>a.objId===s.curObj)||s.apts[0]).id;
   if(!s.curFloor)s.curFloor=1;
   if(!s.mats)s.mats=defaultMaterials();
   if(!s.mats.some(m=>m.surf==='stair'))s.mats.push({id:'stair',name:'Ступень (кафель)',surf:'stair',kind:'count',price:1500});
@@ -427,20 +451,25 @@ let S=load()||initState();
 let view={x:400,y:180,k:1.2},W=800,H=600;
 let mode='select',drawTarget='new',selWall=null,selV=null,drawPts=[],hover=null,tab='walls',page='plan';
 let moreStats=false,moreHelp=false,showHint=false,openL=false,openR=false,showNewApt=false,is3d=false;
-let wipeAsk=false,meas=null,mT=0,wm=null,placing=null,om=null,ghost=null,tm=null;
+let pendingH=null,dg=null,wk=null,wipeAsk=false,meas=null,mT=0,wm=null,placing=null,om=null,ghost=null,tm=null;
 let undoStack=[],redoStack=[],lastSnap=JSON.stringify(S);
 function commit(){const now=JSON.stringify(S);if(now!==lastSnap){undoStack.push(lastSnap);if(undoStack.length>60)undoStack.shift();lastSnap=now;redoStack.length=0}persist();renderAll()}
 function restore(snap){S=JSON.parse(snap);lastSnap=JSON.stringify(S);selWall=selV=null;wm=null;om=null;tm=null;placing=null;ghost=null;persist();renderAll()}
 function undo(){if(!undoStack.length)return;redoStack.push(lastSnap);restore(undoStack.pop())}
 function redo(){if(!redoStack.length)return;undoStack.push(lastSnap);restore(redoStack.pop())}
-const curApt=()=>S.apts.find(a=>a.id===S.curApt)||S.apts[0];
+const inObj=r=>aptOf(r).objId===S.curObj;
+const objApts=()=>S.apts.filter(a=>a.objId===S.curObj);
+const curObj=()=>S.objs.find(o=>o.id===S.curObj)||S.objs[0];
+const objLabel=()=>{const o=curObj();return[o.name,o.addr].filter(Boolean).join(', ')};
+const curApt=()=>S.apts.find(a=>a.id===S.curApt)||objApts()[0]||S.apts[0];
 const aptOf=r=>S.apts.find(a=>a.id===r.aptId)||S.apts[0];
 const flr=r=>r.floor||1;
 const aptRooms=()=>S.rooms.filter(r=>r.aptId===S.curApt&&flr(r)===(S.curFloor||1));
-const visRooms=()=>S.rooms.filter(r=>flr(r)===(S.curFloor||1));
+const visRooms=()=>S.rooms.filter(r=>flr(r)===(S.curFloor||1)&&aptOf(r).objId===S.curObj);
 const floorsOf=aid=>{const f=new Set(S.rooms.filter(r=>r.aptId===aid).map(flr));f.add(S.curFloor||1);return[...f].sort((a,b)=>a-b)};
 const cur=()=>S.rooms.find(r=>r.id===S.cur&&r.aptId===S.curApt&&flr(r)===(S.curFloor||1))||aptRooms()[0]||null;
-const wallH=(r,i)=>r.wh&&r.wh[i]!=null?r.wh[i]:aptOf(r).h;
+const roomH=r=>r.h!=null?r.h:aptOf(r).h;
+const wallH=(r,i)=>r.wh&&r.wh[i]!=null?r.wh[i]:roomH(r);
 
 /* ---------- geometry ---------- */
 const dist=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
@@ -453,25 +482,27 @@ function angleAt(p,i){const n=p.length,a=p[(i-1+n)%n],v=p[i],b=p[(i+1)%n];
 function outward(p,i){const n=p.length,a=p[i],b=p[(i+1)%n];const L=dist(a,b)||1;const dx=(b.x-a.x)/L,dy=(b.y-a.y)/L;return sArea(p)>0?{x:dy,y:-dx}:{x:-dy,y:dx}}
 function rot(pt,c,phi){const s=Math.sin(phi),k=Math.cos(phi),x=pt.x-c.x,y=pt.y-c.y;return{x:c.x+x*k-y*s,y:c.y+x*s+y*k}}
 const r1=v=>Math.round(v*10)/10;
-/* re-measure one wall: only its far corner moves along the wall, the opposite side stays as it is */
 /* ---------- applying a measured length ----------
-   Walls already measured hold their corners. A new length stretches the free part of the room along the wall,
-   so a sketch drawn 6 m but measured 2 m shrinks as a whole and keeps its shape. When both corners are held,
-   one corner swings on the neighbour's length, so every measured wall keeps exactly its measured size. */
+   The measured wall keeps its direction. Its far corner and every corner after it (in the measuring direction),
+   up to the first corner already held by a measured wall, move together as one piece: the shape and every angle
+   stay as drawn, an L-room stays an L. What does not fit ends up in the closing wall, which then blinks as a gap. */
 function circX(c1,r1,c2,r2,near){const dx=c2.x-c1.x,dy=c2.y-c1.y,dd=Math.hypot(dx,dy);if(dd<1e-6||dd>r1+r2+0.5||dd<Math.abs(r1-r2)-0.5)return null;
   const a=(r1*r1-r2*r2+dd*dd)/(2*dd),h=Math.sqrt(Math.max(0,r1*r1-a*a)),mx=c1.x+dx*a/dd,my=c1.y+dy*a/dd;
   const s1={x:mx+h*dy/dd,y:my-h*dx/dd},s2={x:mx-h*dy/dd,y:my+h*dx/dd};return dist(s1,near)<=dist(s2,near)?s1:s2}
-function stretchWall(r,a,b,L,fixed){const p=r.pts,A=p[a],B=p[b],L0=dist(A,B);if(L0<0.01)return;const ux=(B.x-A.x)/L0,uy=(B.y-A.y)/L0,d=L-L0;
-  r.pts=p.map((q,k)=>{if(k===b)return{x:A.x+ux*L,y:A.y+uy*L};if(k===a||fixed.has(k))return q;const t=(q.x-A.x)*ux+(q.y-A.y)*uy;
-    const dt=t>=L0-0.5?d:t>0.5?d*t/L0:0;return dt?{x:q.x+ux*dt,y:q.y+uy*dt}:q})}
-function measureWall(r,i,L){const p=r.pts,n=p.length,j=(i+1)%n;r.mw=r.mw||[];if(!(L>0))return true;
-  const fixed=new Set();for(let k=0;k<n;k++)if(r.mw[k]&&k!==i){fixed.add(k);fixed.add((k+1)%n)}
-  const fi=fixed.has(i),fj=fixed.has(j);let ok=true;
-  if(fi&&fj){const k2=(j+1)%n;let q=circX(p[i],L,p[k2],dist(p[j],p[k2]),p[j]);
-    if(q)p[j]=q;else{const h=(i-1+n)%n;q=circX(p[j],L,p[h],dist(p[h],p[i]),p[i]);if(q)p[i]=q;else{ok=false;stretchWall(r,i,j,L,new Set())}}}
-  else if(fj&&!fi)stretchWall(r,j,i,L,fixed);
-  else stretchWall(r,i,j,L,fixed);
-  r.mw[i]=true;return ok}
+const md_=(k,n)=>((k%n)+n)%n;
+const uv=(a,b)=>{const L=dist(a,b)||1;return{x:(b.x-a.x)/L,y:(b.y-a.y)/L}};
+function measureWall(r,i,L,dir){const p=r.pts,n=p.length,j=(i+1)%n;r.mw=r.mw||[];r.ml=r.ml||[];if(!(L>0))return true;dir=dir<0?-1:1;
+  const F=new Set();for(let k=0;k<n;k++)if(r.mw[k]&&k!==i){F.add(k);F.add((k+1)%n)}
+  let fv=dir>0?i:j,mv=dir>0?j:i;if(F.has(mv)&&!F.has(fv)){const t=fv;fv=mv;mv=t;dir=-dir}
+  r.mw[i]=true;r.ml[i]=L;if(F.has(mv))return false;
+  const A=p[fv],B=p[mv],L0=dist(A,B);if(L0<0.01)return true;const ux=(B.x-A.x)/L0,uy=(B.y-A.y)/L0,d=L-L0;
+  F.add(fv);let k=mv;for(let s=0;s<n&&!F.has(k);s++){p[k]={x:p[k].x+ux*d,y:p[k].y+uy*d};k=md_(k+dir,n)}
+  return true}
+/* gaps: a wall that left its measured line (or its measured length) by more than 1 cm */
+function gaps(r){const p=r.pts,n=p.length,out=[];if(!r.md||r.md.length!==n)return out;
+  for(let i=0;i<n;i++){const u=r.md[i];if(!u)continue;const A=p[i],B=p[(i+1)%n],vx=B.x-A.x,vy=B.y-A.y;
+    const along=vx*u.x+vy*u.y,perp=Math.abs(vx*u.y-vy*u.x),ml=r.ml&&r.ml[i],dl=ml?along-ml:0,g=Math.hypot(perp,dl);
+    if(g>1)out.push({i,g,perp,dl})}return out}
 function setLenLocal(r,i,L){const p=r.pts,n=p.length;if(!(L>0))return;
   if(i<n-1){const a=p[i],b=p[i+1],l0=dist(a,b)||1;p[i+1]={x:a.x+(b.x-a.x)/l0*L,y:a.y+(b.y-a.y)/l0*L}}
   else{const a=p[0],b=p[n-1],l0=dist(a,b)||1;p[n-1]={x:a.x+(b.x-a.x)/l0*L,y:a.y+(b.y-a.y)/l0*L}}}
@@ -496,7 +527,7 @@ function wallPieces(r,i){const n=r.pts.length,L=dist(r.pts[i],r.pts[(i+1)%n]),Hh
 /* ---------- calculations ---------- */
 function stats(r){const p=r.pts,n=p.length;let per=0,gross=0,hMax=0;
   for(let i=0;i<n;i++){const L=dist(p[i],p[(i+1)%n])/100,h=wallH(r,i)/100;per+=L;gross+=L*h;hMax=Math.max(hMax,h)}
-  const A=Math.abs(sArea(p))/1e4,h=per?gross/per:aptOf(r).h/100;let open=0,doorW=0,allW=0,slopes=0;
+  const A=Math.abs(sArea(p))/1e4,h=per?gross/per:roomH(r)/100;let open=0,doorW=0,allW=0,slopes=0;
   let slA=0;r.openings.forEach(o=>{open+=o.w*o.h/1e4;allW+=o.w/100;const sd=+o.slope||0;if(o.type==='window'||sd>0)slopes+=(2*o.h+o.w)/100;if(sd>0)slA+=(2*o.h+o.w)*sd/1e4;if(o.type!=='window')doorW+=o.w/100});
   let aF=0,aW=0,aC=0;(r.adj||[]).forEach(x=>{const v=(+x.area||0)*(+x.qty>0?+x.qty:1)*(x.sign<0?-1:1);if(x.surf==='floor')aF+=v;else if(x.surf==='ceiling')aC+=v;else aW+=v});const A2=Math.max(0,A+aF);
   return{A:A2,A0:A,aF,aW,aC,per,h,hMax,gross,open,net:Math.max(0,gross-open+aW+slA),ceil:Math.max(0,A+aC),plinth:r.pts.reduce((sum,_,i)=>sum+plinthSpans(r,i).reduce((q,[a,b])=>q+b-a,0),0)/100,tileA:tileOn(r)?A2+(r.tgaps||[]).reduce((q,g)=>q+(+g.len||0)*tileD(r),0)/1e4:0,scrA:scrOn(r)?A2+(r.tgaps||[]).reduce((q,g)=>q+(+g.len||0)*tileD(r),0)/1e4:0,stairA:0,stairQ:r.tile&&r.tile.on?stairQ(r):0,slopes,slA,vol:A2*h,netPer:Math.max(0,per-allW)}}
@@ -534,6 +565,9 @@ function finalize(m,q){let n=0,detail='';const b=q.base;
   if(!isFinite(n))n=0;return{n,detail,unit:UNIT[m.kind],cost:n*(+m.price||0)}}
 
 /* ---------- shared svg pieces ---------- */
+function gapSVG(r){if(meas&&!meas.fin&&r===cur())return'';const G=gaps(r);if(!G.length)return'';const n=r.pts.length;
+  return G.map(g=>{const A=toS(r.pts[g.i]),B=toS(r.pts[(g.i+1)%n]),o=outward(r.pts,g.i);return`<line class="gapw" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`+chip((A.x+B.x)/2+o.x*50,(A.y+B.y)/2+o.y*50,'разрыв '+fmt(g.g,1,0)+' см','gapc',0)}).join('')}
+function diagSVG(r){const n=r.pts.length;return(r.diags||[]).filter(d=>d.a<n&&d.b<n).map(d=>{const A=toS(r.pts[d.a]),B=toS(r.pts[d.b]);return`<line class="diag" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`+chip((A.x+B.x)/2,(A.y+B.y)/2,'⌀ '+fm(d.L),'dgc',readable(Math.atan2(B.y-A.y,B.x-A.x)/D))}).join('')}
 function chip(x,y,txt,cls,angle){const w=txt.length*7.2+12;return`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(angle||0).toFixed(2)})" class="${cls}"><rect x="${-w/2}" y="-10" width="${w}" height="20" rx="4"/><text y="4.5" text-anchor="middle">${txt}</text></g>`}
 const readable=a=>{if(a>90)a-=180;if(a<-90)a+=180;return a};
 function finishSVG(r,map,po,to){let s='';const p=r.pts,n=p.length;if(!plinOn(r)&&!(r.tile&&r.tile.on))return s;
@@ -574,7 +608,7 @@ const svg=$('#plan');
 const toS=p=>({x:(p.x-view.x)*view.k+W/2,y:(p.y-view.y)*view.k+H/2});
 const toW=(x,y)=>({x:(x-W/2)/view.k+view.x,y:(y-H/2)/view.k+view.y});
 function bbox(rs){let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;rs.forEach(r=>r.pts.forEach(p=>{x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}));return{x0,y0,x1,y1}}
-function fit(){W=svg.clientWidth||800;H=svg.clientHeight||600;const VR=visRooms().length?visRooms():S.rooms.filter(r=>flr(r)===(S.curFloor||1)-1);if(!VR.length){view={x:200,y:150,k:1.2};return}
+function fit(){W=svg.clientWidth||800;H=svg.clientHeight||600;const VR=visRooms().length?visRooms():S.rooms.filter(r=>flr(r)===(S.curFloor||1)-1&&inObj(r));if(!VR.length){view={x:200,y:150,k:1.2};return}
   const b=bbox(VR);const padT=($('#tools').offsetHeight||50)+40;
   view.x=(b.x0+b.x1)/2;view.k=Math.max(.05,Math.min(4,(W-120)/Math.max(50,b.x1-b.x0),(H-padT-70)/Math.max(50,b.y1-b.y0)));
   view.y=(b.y0+b.y1)/2-(padT-40)/2/view.k}
@@ -586,24 +620,26 @@ function renderPlan(){
   const tileFloor=r=>{if(!floorOn(r))return'';const poly=r.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');return tileOn(r)?`<polygon class="tflr" points="${poly}"/><polygon class="tflr2" points="${poly}"/>`:`<polygon class="sflr" points="${poly}"/><polygon class="sflr2" points="${poly}"/>`};
   const tileDoors=r=>{if(!floorOn(r))return'';let t='';const p=r.pts,n=p.length;(r.tgaps||[]).forEach(g=>{if(g.wall>=n)return;const A=p[g.wall],B=p[(g.wall+1)%n],L=dist(A,B);if(L<1)return;const l=Math.min(g.len,L),o0=Math.max(0,Math.min(g.off,L-l)),ux=(B.x-A.x)/L,uy=(B.y-A.y)/L;
       const P=toS({x:A.x+ux*o0,y:A.y+uy*o0}),Q=toS({x:A.x+ux*(o0+l),y:A.y+uy*(o0+l)});t+=`<line class="tdoor" x1="${P.x}" y1="${P.y}" x2="${Q.x}" y2="${Q.y}"/>`});return t};
-  let step=[10,50,100,500,1000].find(st=>st*view.k>=14)||1000;
+  let step=100*view.k>=6?100:500;
   const a=toW(0,0),b=toW(W,H);
-  for(let x=Math.floor(a.x/step)*step;x<=b.x;x+=step){const sx=toS({x,y:0}).x;s+=`<line class="${x%(step*5)===0?'g2':'g1'}" x1="${sx}" y1="0" x2="${sx}" y2="${H}"/>`}
-  for(let y=Math.floor(a.y/step)*step;y<=b.y;y+=step){const sy=toS({x:0,y}).y;s+=`<line class="${y%(step*5)===0?'g2':'g1'}" x1="0" y1="${sy}" x2="${W}" y2="${sy}"/>`}
+  for(let x=Math.floor(a.x/step)*step;x<=b.x;x+=step){const sx=toS({x,y:0}).x;s+=`<line class="${x%500===0?'g2':'g1'}" x1="${sx}" y1="0" x2="${sx}" y2="${H}"/>`}
+  for(let y=Math.floor(a.y/step)*step;y<=b.y;y+=step){const sy=toS({x:0,y}).y;s+=`<line class="${y%500===0?'g2':'g1'}" x1="0" y1="${sy}" x2="${W}" y2="${sy}"/>`}
+  s+=underSVG();
   const detail=mode==='select'&&cr;
-  S.rooms.forEach(r=>{if(flr(r)!==(S.curFloor||1)-1)return;s+=`<polygon class="below" points="${r.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ')}"/>`});
-  S.rooms.forEach(r=>{if(flr(r)!==(S.curFloor||1))return;if(detail&&r===cr)return;const poly=r.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
-    s+=`<g class="${r.aptId!==S.curApt?'oth':''}"><polygon class="fl2" data-pick="${r.id}" points="${poly}"/>${tileFloor(r)}<polygon class="wl2" points="${poly}"/>${finishSVG(r,toS,4,9)}${openingsSVG(r,toS,view.k,'cut2')}${tileDoors(r)}${labelSVG(r,toS)}</g>`});
+  S.rooms.forEach(r=>{if(flr(r)!==(S.curFloor||1)-1||!inObj(r))return;s+=`<polygon class="below" points="${r.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ')}"/>`});
+  S.rooms.forEach(r=>{if(flr(r)!==(S.curFloor||1)||!inObj(r))return;if(detail&&r===cr)return;const poly=r.pts.map(toS).map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
+    s+=`<g class="${r.aptId!==S.curApt?'oth':''}"><polygon class="fl2" data-pick="${r.id}" points="${poly}"/>${tileFloor(r)}<polygon class="wl2" points="${poly}"/>${finishSVG(r,toS,4,9)}${openingsSVG(r,toS,view.k,'cut2')}${tileDoors(r)}${labelSVG(r,toS)}${gapSVG(r)}</g>`});
   if(detail){const p=cr.pts,n=p.length,sp=p.map(toS);const poly=sp.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
     s+=`<polygon class="fl" data-move="1" points="${poly}"/>${tileFloor(cr)}<polygon class="wl" points="${poly}"/>`;
-    if(selWall!=null&&selWall<n){const A=sp[selWall],B=sp[(selWall+1)%n];s+=`<line class="selw" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`}
-    if(meas&&!meas.fin&&!meas.single){const nx=nextWall(n);if(nx>=0&&nx!==selWall){const A=sp[nx],B=sp[(nx+1)%n];s+=`<line class="nextw" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`}}
+    if(selWall!=null&&selWall<n){const A=sp[selWall],B=sp[(selWall+1)%n];s+=`<line class="${meas&&!meas.fin?'mesw':'selw'}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`}
+    if(meas&&!meas.fin){const nx=nextWall(n);if(nx>=0&&nx!==selWall){const A=sp[nx],B=sp[(nx+1)%n];s+=`<line class="nextw" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`}}
     s+=finishSVG(cr,toS,5,11)+openingsSVG(cr,toS,view.k,'cut')+tileDoors(cr);
     if(placing&&ghost&&ghost.i<n){const sp=ghostSpan(cr,ghost,placing.type),A=p[ghost.i],B=p[(ghost.i+1)%n],ux=(B.x-A.x)/sp.L,uy=(B.y-A.y)/sp.L;
       const P0=toS({x:A.x+ux*sp.off,y:A.y+uy*sp.off}),P1=toS({x:A.x+ux*(sp.off+sp.w),y:A.y+uy*(sp.off+sp.w)});
       s+=`<line class="ghost" x1="${P0.x}" y1="${P0.y}" x2="${P1.x}" y2="${P1.y}"/>`+chip((P0.x+P1.x)/2-outward(p,ghost.i).x*26,(P0.y+P1.y)/2-outward(p,ghost.i).y*26,'от '+vn(ghost.i)+' '+fm(sp.off)+' м','dm on',readable(Math.atan2(P1.y-P0.y,P1.x-P0.x)/D))}
     if(wm&&wm.op){const o=cr.openings.find(x=>x.id===wm.op);if(o&&o.wall<n){const A=p[o.wall],B=p[(o.wall+1)%n],L=dist(A,B);if(L>0){const w=Math.min(o.w,L),off=Math.max(0,Math.min(o.off,L-w)),ux=(B.x-A.x)/L,uy=(B.y-A.y)/L;
       const P0=toS({x:A.x+ux*off,y:A.y+uy*off}),P1=toS({x:A.x+ux*(off+w),y:A.y+uy*(off+w)});s+=`<line class="selw" style="stroke-width:9;opacity:.8" x1="${P0.x}" y1="${P0.y}" x2="${P1.x}" y2="${P1.y}"/>`}}}
+    s+=gapSVG(cr)+diagSVG(cr);
     for(let i=0;i<n;i++){const A=sp[i],B=sp[(i+1)%n];s+=`<line class="hit" data-w="${i}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`}
     s+=labelSVG(cr,toS)+dimsSVG(cr,toS,selWall)+anglesSVG(cr,toS,true);
     for(let i=0;i<n;i++){if(cr.wh[i]==null)continue;const A=sp[i],B=sp[(i+1)%n],o=outward(p,i);
@@ -616,6 +652,12 @@ function renderPlan(){
     sp.forEach((q,i)=>s+=`<circle class="dp" cx="${q.x}" cy="${q.y}" r="${i===0&&drawPts.length>2?7:4}"/>`);
     if(hover){const h=toS(hover);s+=`<circle class="dp" cx="${h.x}" cy="${h.y}" r="3"/>`}}
   if(mode==='draw'||(drag&&drag.type==='v'))s+=snapMarkSVG();
+  if(dg&&cr){[dg.a,dg.b].forEach(k=>{if(k!=null&&k<cr.pts.length){const q=toS(cr.pts[k]);s+=`<circle cx="${q.x}" cy="${q.y}" r="10" fill="none" stroke="#7B5BD6" stroke-width="3"/>`}});
+    if(dg.a!=null&&dg.b!=null){const A=toS(cr.pts[dg.a]),B=toS(cr.pts[dg.b]);s+=`<line class="mesw" style="stroke:#7B5BD6;filter:none;stroke-width:5" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`}}
+  if(wk&&wk.pts.length){const sp=wk.pts.map(toS);for(let k=0;k+1<sp.length;k++)s+=`<line class="selw" x1="${sp[k].x}" y1="${sp[k].y}" x2="${sp[k+1].x}" y2="${sp[k+1].y}"/>`+chip((sp[k].x+sp[k+1].x)/2,(sp[k].y+sp[k+1].y)/2-14,fm(wk.ml[k]),'dm on',0);
+    const l=wk.pts[wk.pts.length-1],u=walkDir(),Lp=wk.prev>0?wk.prev:100,P=toS(l),Q=toS({x:l.x+u.x*Lp,y:l.y+u.y*Lp});
+    s+=`<line class="mesw" style="stroke-dasharray:14 8" x1="${P.x}" y1="${P.y}" x2="${Q.x}" y2="${Q.y}"/><circle cx="${Q.x}" cy="${Q.y}" r="6" fill="#FF4D00"/>`;
+    sp.forEach((q,k)=>s+=`<circle class="dp" cx="${q.x}" cy="${q.y}" r="${k===0?7:5}"/><text x="${q.x+9}" y="${q.y-9}" class="vl">${vn(k)}</text>`)}
   svg.innerHTML=s;svg.classList.toggle('draw',mode==='draw');
   updDelTool();const hint=$('#hint');hint.hidden=!showHint||!!meas||mode==='draw';if(mode==='draw')renderMBar();
   hint.innerHTML=mode==='draw'
@@ -626,8 +668,8 @@ function renderPlan(){
 /* ---------- plan interaction ---------- */
 let drag=null;const ptrs=new Map();
 const rel=e=>{const b=svg.getBoundingClientRect();return{x:e.clientX-b.left,y:e.clientY-b.top}};
-const stepCm=()=>S.grid5?5:1;
-const snapRoom=r=>flr(r)===(S.curFloor||1)||flr(r)===(S.curFloor||1)-1;
+const stepCm=()=>1;
+const snapRoom=r=>inObj(r)&&(flr(r)===(S.curFloor||1)||flr(r)===(S.curFloor||1)-1);
 const otherVerts=ex=>{const o=[];S.rooms.forEach(r=>{if(r.id!==ex&&snapRoom(r))r.pts.forEach(p=>o.push(p))});return o};
 function nearVert(w,ex,px){let best=null,bd=px/view.k;otherVerts(ex).forEach(q=>{const d=dist(w,q);if(d<bd){bd=d;best=q}});return best}
 
@@ -645,6 +687,7 @@ function snapAt(w,ctx={}){const ap=14/view.k,O=OS(),on=S.osnapOn!==false,st=step
   const cand=(p,type,extra)=>{const d=dist(p,w);if(d>ap)return;const sc=d/ap+SN_PRI[type]*0.25;if(!best||sc<best.sc)best={x:p.x,y:p.y,type,sc,...(extra||{})}};
   const sg=allSegs(ctx.ex).concat(ctx.segs||[]).filter(s=>!(ctx.skipSeg&&ctx.skipSeg(s)));
   const P=otherVerts(ctx.ex).concat(ctx.pts||[]).filter(p=>!(ctx.skip&&ctx.skip.includes(p)));
+  {const un=underNear(w,ap*1.3);un.sg.forEach(x=>sg.push(x));un.P.forEach(x=>P.push(x))}
   const l=ctx.last;
   if(ctx.first&&dist(w,ctx.first)<ap)return{x:ctx.first.x,y:ctx.first.y,type:'close'};
   if(ctx.ortho&&l){const dx=w.x-l.x,dy=w.y-l.y,hz=Math.abs(dx)>=Math.abs(dy);
@@ -718,7 +761,7 @@ function finishDraw(){const pts=drawPts.map(p=>({x:p.x,y:p.y}));const r=cur();
   if(S.snapAng&&pts.length>=3){const f=pts[0],l=pts[pts.length-1],pl=pts[pts.length-2];
     if(Math.abs(l.x-f.x)>0.5&&Math.abs(l.y-f.y)>0.5){const q={x:l.x,y:l.y};if(Math.abs(l.y-pl.y)<0.5)q.x=f.x;else if(Math.abs(l.x-pl.x)<0.5)q.y=f.y;if(dist(q,pl)>0.5){l.x=q.x;l.y=q.y}}}
   if(pts.length>=3){if(drawTarget==='redo'&&r){r.pts=pts;r.openings=[];r.closeMeas='';r.wh=pts.map(()=>null);r.mw=[]}
-    else{const nr=newRoom(curApt(),'Комната '+(aptRooms().length+1),pts);S.rooms.push(nr);S.cur=nr.id}selWall=selV=null}
+    else{const nr=newRoom(curApt(),'Комната '+(aptRooms().length+1),pts);if(pendingH!=null&&Math.abs(pendingH-curApt().h)>0.05)nr.h=pendingH;pendingH=null;S.rooms.push(nr);S.cur=nr.id}selWall=selV=null}
   const ok=pts.length>=3;drawPts=[];hover=null;mode='select';commit();if(ok)startMeasure(0)}
 function zoomAt(sx,sy,f){const w=toW(sx,sy);view.k=Math.max(.03,Math.min(20,view.k*f));view.x=w.x-(sx-W/2)/view.k;view.y=w.y-(sy-H/2)/view.k}
 function pickRoom(id){const r=S.rooms.find(x=>x.id===id);if(!r)return;meas=null;wm=null;placing=null;om=null;tm=null;S.cur=r.id;S.curApt=r.aptId;S.curFloor=flr(r);selWall=selV=null;persist();renderAll()}
@@ -747,13 +790,15 @@ function endPtr(e){const p=rel(e);ptrs.delete(e.pointerId);if(!drag)return;
   const d=drag;drag=null;
   if(!d.moved){
     if(mode==='draw'){const q=snapDraw(toW(p.x,p.y));if(q.close)finishDraw();else{drawPts.push(q);hover=q;renderPlan()}return}
+    if(wk){if(wk.step==='pt'){const w=toW(p.x,p.y);if(roomFromPlan(w))return;const q=snapDraw(w);sn=null;walkStart(q)}return}
+    if(dg&&dg.pick!=null){const r0=cur();if(r0){const w=toW(p.x,p.y);let bi=-1,bd=40/view.k;r0.pts.forEach((q,k)=>{const dd=dist(q,w);if(dd<bd){bd=dd;bi=k}});if(bi>=0)diagPick(r0,bi)}return}
     if(placing){const r0=cur(),g=r0&&nearestWall(r0,toW(p.x,p.y),26);if(g)placeOpening(r0,g);return}
-    if(d.type==='pan'&&d.dim!=null&&mode==='select'){if(meas)tapMeas(d.dim);else startMeasure(d.dim,true);return}
+    if(d.type==='pan'&&d.dim!=null&&mode==='select'){if(meas)tapMeas(d.dim);else startMeasure(d.dim);return}
     if(d.type==='pan'&&d.pick){pickRoom(d.pick);return}
     if(d.type==='pan'||d.type==='room'){selWall=d.wall??null;selV=null;if(selWall!=null&&tab==='fin')tab='walls';renderRight();renderPlan();if(meas&&selWall!=null){tapMeas(selWall)}else if(!meas&&selWall!=null){const r0=cur();wm={i:selWall,op:r0?openingAt(r0,selWall,toW(p.x,p.y)):null};renderMBar();renderPlan()}else if(meas||om||wm||tm){meas=null;om=null;wm=null;tm=null;selWall=null;renderAll()}}
     else{renderRight();renderPlan()}
     return}
-  sn=null;if(d.type==='v'){const r0=cur();if(r0&&r0.mw){const n0=r0.pts.length;r0.mw[d.i]=false;r0.mw[(d.i-1+n0)%n0]=false}}if(d.type==='v'||d.type==='room')commit();else renderPlan()}
+  sn=null;if(d.type==='v'){const r0=cur();if(r0&&r0.mw){const n0=r0.pts.length;r0.mw[d.i]=false;r0.mw[(d.i-1+n0)%n0]=false;if(r0.md){r0.md[d.i]=null;r0.md[(d.i-1+n0)%n0]=null}}}if(d.type==='v'||d.type==='room')commit();else renderPlan()}
 svg.addEventListener('pointerup',endPtr);svg.addEventListener('pointercancel',endPtr);
 svg.addEventListener('dblclick',e=>{if(mode!=='select')return;const t=e.target.closest('[data-w]');if(!t)return;const p=rel(e);
   const r=cur();splitWall(r,+t.dataset.w,toW(p.x,p.y));selV=+t.dataset.w+1;selWall=null;commit()});
@@ -768,7 +813,10 @@ document.addEventListener('keydown',e=>{
   if(e.target.id==='oIn'&&e.key==='Enter'){e.preventDefault();submitO();return}
   if(e.key==='Escape'&&(placing||om)){if(om){const r0=cur(),o=r0&&r0.openings.find(x=>x.id===om.id);om=null;if(o)wm={i:o.wall,op:o.id}}placing=null;ghost=null;renderMBar();renderPlan();return}
   if(e.target.id==='mIn'&&e.key==='Enter'){e.preventDefault();submitMeas();return}
-  if(e.target.id==='mIn'&&e.key==='Escape'){meas=null;selWall=null;renderAll();return}
+  if(e.target.id==='kIn'&&e.key==='Enter'){e.preventDefault();submitWalk();return}
+  if(e.target.id==='gIn'&&e.key==='Enter'){e.preventDefault();submitDiag();return}
+  if(e.key==='Escape'&&(wk||dg)){wk=null;dg=null;renderAll();return}
+  if(e.target.id==='mIn'&&e.key==='Escape'){finishMeasure();return}
   if(e.target.matches('input,select'))return;
   if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y'||(e.shiftKey&&e.key.toLowerCase()==='z'))){e.preventDefault();redo();return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
@@ -792,8 +840,10 @@ new ResizeObserver(()=>{if(is3d)render3d();else renderPlan()}).observe($('#planW
 
 /* ---------- laser measuring, wall by wall ---------- */
 function parseLaser(s){s=String(s).toLowerCase().replace(/[юб]/g,'.');let x=num(s.replace(/[^0-9.,-]/g,''));if(!(x>0))return NaN;
-  if(/mm|мм/.test(s))return x/1000;if(/cm|см/.test(s))return x/100;if(x>50)x/=1000;return x}
-function focusM(){const x=$('#mIn');if(x){x.focus({preventScroll:true});x.select()}}
+  if(/mm|мм/.test(s))return x/1000;if(/cm|см/.test(s))return x/100;const u=S.lu||'auto';if(u==='mm')return x/1000;if(u==='cm')return x/100;if(u==='m')return x;if(x>50)x/=1000;return x}
+let actx=null;function beep(){if(S.beep===false)return;try{if(navigator.vibrate)navigator.vibrate(40)}catch(e){}
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=1320;g.gain.setValueAtTime(.12,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.12);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.13)}catch(e){}}
+function focusM(){const x=$('#mIn');if(x){(kbPrep(x),x.focus({preventScroll:true}));x.select()}}
 function openingAt(r,i,w){const n=r.pts.length,A=r.pts[i],B=r.pts[(i+1)%n],L=dist(A,B);if(L<1)return null;
   const t=((w.x-A.x)*(B.x-A.x)+(w.y-A.y)*(B.y-A.y))/L;const o=r.openings.find(o=>o.wall===i&&t>=o.off-12/view.k&&t<=o.off+o.w+12/view.k);return o?o.id:null}
 function renderWallBar(b,r,prevK){const n=r.pts.length,i=wm.i;if(i>=n){wm=null;b.hidden=true;b.innerHTML='';return}
@@ -810,11 +860,13 @@ function renderWallBar(b,r,prevK){const n=r.pts.length,i=wm.i;if(i>=n){wm=null;b
     <div class="row" style="margin-top:8px"><button class="btn del" data-delop2="${o.id}">Удалить проём</button><span class="hspace"></span><button class="btn" id="wBackMenu">← К стене</button><button class="btn tape" id="wClose">Готово</button></div>`;return}
   const ops=[];
   b.innerHTML=`<div class="mb-h"><span class="mb-t">Стена ${vn(i)}–${vn(j)}</span><span class="mb-s">${fm(L)} × ${fm(wallH(r,i))} м</span></div>
-  <div class="row" style="margin-bottom:8px"><span class="mb-s" style="margin:0">Высота стены, м</span><input class="f n${r.wh[i]!=null?' slant':''}" inputmode="decimal" data-wh="${i}" value="${r.wh[i]!=null?fm(r.wh[i]):''}" placeholder="${fm(aptOf(r).h)}" style="width:90px">
-    ${r.wh[i]!=null?`<button class="btn" data-whreset="${i}">Как у всех (${fm(aptOf(r).h)})</button>`:`<span class="mb-s" style="margin:0">сейчас общая</span>`}</div>
-  <div class="row" style="flex-wrap:wrap"><button class="btn tape" data-wadd="window">+ Окно</button><button class="btn tape" data-wadd="door">+ Дверь</button><button class="btn" data-wadd="arch">+ Проём</button><button class="btn" id="wMeas">Перемерить</button><span class="hspace"></span><button class="btn ghost" id="wClose">Закрыть</button></div>
+  <div class="row" style="margin-bottom:8px"><span class="mb-s" style="margin:0">Высота стены, м</span><input class="f n${r.wh[i]!=null?' slant':''}" inputmode="decimal" data-wh="${i}" value="${r.wh[i]!=null?fm(r.wh[i]):''}" placeholder="${fm(roomH(r))}" style="width:90px">
+    ${r.wh[i]!=null?`<button class="btn" data-whreset="${i}">Как у комнаты (${fm(roomH(r))})</button>`:`<span class="mb-s" style="margin:0">сейчас общая</span>`}</div>
+  <div class="row" style="flex-wrap:wrap"><button class="btn tape" data-wadd="window">+ Окно</button><button class="btn tape" data-wadd="door">+ Дверь</button><button class="btn" data-wadd="arch">+ Проём</button><button class="btn" id="wMeas">Перемерить ↺</button><button class="btn" id="wMeasAll">Перемерить квартиру</button><span class="hspace"></span><button class="btn ghost" id="wClose">Закрыть</button></div>
   ${ops.length?`<div class="row" style="flex-wrap:wrap;margin-top:8px">${ops.map(x=>`<span class="opchip"><button class="btn" data-wop="${x.id}">${OPT[x.type]} ${fm(x.w)}×${fm(x.h)}${+x.slope?', откос':''}</button><button class="btn icon del" data-delop2="${x.id}" title="Удалить" aria-label="Удалить ${PL[x.type]}">×</button></span>`).join('')}</div>`:''}`}
 function renderMBar(){const b=$('#mbar');if(!b)return;const prevK=b.dataset.k;b.dataset.k='';
+  if(wk&&page==='plan'){renderWalkBar(b);return}
+  if(dg&&page==='plan'){renderDiagBar(b);return}
   if(page==='plan'&&mode==='draw'){b.hidden=false;const k=drawPts.length;
     b.innerHTML=`<div class="mb-h"><span class="mb-t">${drawTarget==='new'?'Новая комната':'Перерисовка'}</span><span class="mb-s">точек: ${k}</span></div>
     <div class="row"><button class="btn" id="dBack"${k?'':' disabled'}>← Назад</button><button class="btn tape" id="dClose"${k>=3?'':' disabled'}>Замкнуть</button><button class="btn ghost" id="dCancel">Отмена</button></div>
@@ -825,27 +877,241 @@ function renderMBar(){const b=$('#mbar');if(!b)return;const prevK=b.dataset.k;b.
   if(!meas&&wm&&r&&page==='plan'&&mode==='select'){renderWallBar(b,r,prevK);return}
   if(!meas||!r||page!=='plan'){b.hidden=true;b.innerHTML='';return}
   const n=r.pts.length,i=meas.i;b.hidden=false;
-  if(meas.fin||i>=n){const Lc=dist(r.pts[n-1],r.pts[0]),m=num(r.closeMeas)*100;let t='Контрольная стена не измерена.';
-    if(isFinite(m)){const d=Lc-m;t=Math.abs(d)<=1?`Контур сходится, расхождение ${fm(Math.abs(d))} м.`:`Расхождение ${d>0?'+':''}${fm(d)} м: проверьте углы или вернитесь и перемерьте стену.`}
-    b.innerHTML=`<div class="mb-h"><span class="mb-t">Замер «${esc(r.name)}» окончен</span></div><div class="mb-s" style="margin:0 0 8px">${t}</div><div class="row"><button class="btn" id="mBack">← Назад</button>${meas.chain&&meas.chain.length?`<button class="btn tape" id="mNextRoom">Дальше: ${esc((S.rooms.find(x=>x.id===meas.chain[0])||{}).name||'')} →</button><button class="btn" id="mDone">Закончить</button>`:'<button class="btn tape" id="mDone">Готово</button>'}</div>`;return}
-  const j=(i+1)%n,L=dist(r.pts[i],r.pts[j]),last=i===n-1,val=last&&!meas.single?(r.closeMeas||''):fm(L);
-  b.innerHTML=`<div class="mb-h"><span class="mb-t">${meas.single?'Перемерить стену':'Стена'} ${vn(i)}–${vn(j)}${last&&!meas.single?', контрольная':''}</span><span class="mb-s">${meas.single?'сейчас '+fm(L)+' м':(meas.done.length+1)+' из '+n+(isCW(r,meas.dir)?', по часовой ↻':', против часовой ↺')}</span></div>
+  if(meas.fin||i>=n){const G=gaps(r);const t=G.length?G.map(g=>`Стена ${vn(g.i)}–${vn((g.i+1)%n)}: разрыв <b>${fmt(g.g,1,0)} см</b>`).join('<br>')+'<br>Проверьте углы: измерьте диагональ или перемерьте стену.':'Контур сходится.';
+    const nxt=meas.chain&&meas.chain.length?(S.rooms.find(x=>x.id===meas.chain[0])||{}).name||'':'';
+    b.innerHTML=`<div class="mb-h"><span class="mb-t">Замер «${esc(r.name)}» окончен</span></div><div class="mb-s" style="margin:0 0 8px">${t}${nxt?`<br>Сейчас откроется: «${esc(nxt)}»…`:''}</div><div class="row" style="flex-wrap:wrap"><button class="btn" id="mBack">← Назад</button><button class="btn" id="mDiag">Диагональ</button><button class="btn" id="mTpl">В образцы</button>${nxt?`<button class="btn tape" id="mNextRoom">Дальше →</button><button class="btn" id="mDone">Закончить</button>`:'<button class="btn tape" id="mDone">Готово</button>'}</div>`;return}
+  const j=(i+1)%n,L=dist(r.pts[i],r.pts[j]),last=meas.done.length===n-1,val=last?'':fm(L);
+  b.innerHTML=`<div class="mb-h"><span class="mb-t">Стена ${vn(i)}–${vn(j)}${last?', контрольная':''}</span><span class="mb-s">${meas.done.length+1} из ${n}${isCW(r,meas.dir)?', по часовой ↻':', против часовой ↺'}</span></div>
   <div class="row"><button class="btn" id="mBack"${meas.done.length?'':' disabled'}>← Назад</button><input id="mIn" class="f mbig" enterkeyhint="next" inputmode="decimal" autocomplete="off" value="${esc(val)}" placeholder="${fm(L)}" aria-label="Длина стены, м"><button class="btn tape" id="mNext">Записать</button></div>
-  <div class="mb-s">${meas.single?'Измерьте лазером: новое значение заменит старое, противоположная стена не изменится, подстроятся соседние.':last?`По плану ${fm(L)} м. Измерьте, чтобы проверить контур.`:meas.single?'Измерьте лазером: новое значение заменит старое.':'Измерьте лазером: значение запишется само и откроется следующая стена (показана пунктиром).'} ${meas.single?'':'<button class="linkbtn" id="mFlip">Сменить направление</button>&nbsp;&nbsp;'}<button class="linkbtn" id="mDone">${meas.single?'Отмена':'Закончить'}</button></div>`}
-function startMeasure(i,single){const r=cur();if(!r)return;wm=null;placing=null;om=null;if(is3d)set3d(false);mode='select';drawPts=[];meas={i,single:!!single,dir:sArea(r.pts)>0?1:-1,done:[],fin:false};if(!single)r.mw=[];selWall=i;selV=null;openL=openR=false;renderAll();renderMBar();focusM()}
+  <div class="mb-s">${last?`По чертежу ${fm(L)} м. Измерьте: если не сойдётся, разрыв замигает красным.`:'Измерьте лазером: значение запишется само и откроется следующая стена (пунктир).'} <button class="linkbtn" id="mFlip">Сменить направление</button>&nbsp;&nbsp;<button class="linkbtn" id="mDone">Закончить</button></div>`}
+/* ---------- new room: height first, then wall by wall from a point (laser) ---------- */
+const TURNS=[[-90,'↰ 90°'],[90,'↱ 90°'],[-45,'↰ 45°'],[45,'↱ 45°']],HEADS=[[0,'→'],[90,'↓'],[180,'←'],[-90,'↑']];
+function walkHead(){const k=wk.ml.length;if(!k)return wk.head0;const u=wk.md[k-1];return Math.atan2(u.y,u.x)/D+wk.turn}
+function walkDir(){const a=walkHead()*D;return{x:Math.cos(a),y:Math.sin(a)}}
+function startWalk(){meas=null;dg=null;wm=null;placing=null;om=null;tm=null;if(is3d)set3d(false);mode='select';drawPts=[];selWall=selV=null;openL=openR=false;
+  {const u=U();if(u){u.show=true;u.dim=false}}
+  wk={step:'h',h:null,pts:[],md:[],ml:[],head0:0,turn:-90,prev:0};renderAll();renderMBar();focusK()}
+function focusK(){const x=$('#kIn');if(x){(kbPrep(x),x.focus({preventScroll:true}));x.select()}}
+function renderWalkBar(b){b.hidden=false;const a=curApt();
+  if(wk.step==='h'){b.innerHTML=`<div class="mb-h"><span class="mb-t">Новая комната · высота стен</span><span class="mb-s">шаг 1</span></div>
+    <div class="row"><input id="kIn" class="f mbig" enterkeyhint="next" inputmode="decimal" autocomplete="off" value="" placeholder="${fm(a.h)}" aria-label="Высота стен, м"><button class="btn tape" id="kNext">Записать</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="kDefH">Как в квартире: ${fm(a.h)} м</button><span class="hspace"></span><button class="btn ghost" id="kCancel">Отмена</button></div>
+    <div class="mb-s">Измерьте высоту лазером — запишется сама. Отдельные стены потом можно сделать другой высоты.</div>`;return}
+  if(wk.step==='pt'){b.innerHTML=`<div class="mb-h"><span class="mb-t">Где начинается замер?</span><span class="mb-s">высота ${fm(wk.h)} м</span></div>
+    <div class="mb-s" style="margin:0 0 8px">Нажмите на плане угол, с которого начнёте (точка липнет к углам соседних комнат).${U()&&U().show?' <b>Или нажмите внутри комнаты на чертеже</b> — контур возьмётся с плана и сразу начнётся замер.':''}</div>
+    <div class="row"><button class="btn tape" id="kHere">Начать здесь</button><button class="btn" id="kFree">Нарисовать от руки</button><span class="hspace"></span><button class="btn ghost" id="kCancel">Отмена</button></div>`;return}
+  const k=wk.ml.length,hd=walkHead();
+  const tb=k?TURNS.map(([t,l])=>`<button class="btn${wk.turn===t?' on':''}" data-turn="${t}">${l}</button>`).join('')+`<button class="btn${TURNS.some(x=>x[0]===wk.turn)?'':' on'}" id="kAngBtn">${TURNS.some(x=>x[0]===wk.turn)?'Угол…':'Угол '+fmt(180-Math.abs(wk.turn),1,0)+'°'}</button>`
+    :HEADS.map(([h,l])=>`<button class="btn${Math.abs(((wk.head0-h)%360+360)%360)<0.01?' on':''}" data-head="${h}">${l}</button>`).join('');
+  b.innerHTML=`<div class="mb-h"><span class="mb-t">Стена ${vn(k)}–${vn(k+1)}</span><span class="mb-s">${k?'стен: '+k:'направление первой стены'}</span></div>
+  <div class="row"><button class="btn" id="kBack">← Назад</button><input id="kIn" class="f mbig" enterkeyhint="next" inputmode="decimal" autocomplete="off" value="" placeholder="м" aria-label="Длина стены, м"><button class="btn tape" id="kNext">Записать</button></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap">${tb}</div>
+  ${wk.angAsk?`<div class="row" style="margin-top:8px"><span class="mb-s" style="margin:0">Угол между стенами, °</span><input id="kAng" class="f n" inputmode="decimal" style="width:80px" value="${fmt(180-Math.abs(wk.turn),1,0)}"><button class="btn" data-angside="-1">↰ влево</button><button class="btn" data-angside="1">↱ вправо</button></div>`:''}
+  <div class="row" style="margin-top:8px"><button class="btn" id="kClose"${k>=2?'':' disabled'}>Замкнуть</button><span class="hspace"></span><button class="btn ghost" id="kCancel">Отмена</button></div>
+  <div class="mb-s">${k?'Выберите поворот и мерьте. У угла A комната замкнётся сама.':'Выберите направление первой стены и мерьте лазером.'}</div>`}
+function walkSetH(v){wk.h=v;wk.step='pt';beep();renderMBar()}
+function walkStart(q){wk.pts=[{x:r1(q.x),y:r1(q.y)}];wk.step='len';renderPlan();renderMBar();focusK()}
+function submitWalk(){const inp=$('#kIn');if(!inp||!wk)return;clearTimeout(mT);const v=parseLaser(inp.value);if(!(v>0))return;
+  if(wk.step==='h'){walkSetH(r1(v*100));return}if(wk.step!=='len')return;
+  const L=r1(v*100),u=walkDir(),l=wk.pts[wk.pts.length-1],P={x:l.x+u.x*L,y:l.y+u.y*L};wk.md.push(u);wk.ml.push(L);wk.prev=L;beep();
+  if(wk.ml.length>=3&&dist(P,wk.pts[0])<=Math.max(25,L*0.08)){walkFinish(true);return}
+  wk.pts.push(P);{const q=toS(P);if(q.x<40||q.x>W-40||q.y<70||q.y>H-280){view.x=P.x;view.y=P.y}}toast('Записано: '+fmt(v,3,2)+' м');renderPlan();renderMBar();focusK()}
+function walkFinish(auto){const n0=wk.pts.length;if(n0<3){toast('Нужно хотя бы 3 угла',true);return}
+  const md=wk.md.slice(),ml=wk.ml.slice();if(!auto){md.push(null);ml.push(0)}
+  const a=curApt(),nr=newRoom(a,'Комната '+(aptRooms().length+1),wk.pts.map(p=>({x:p.x,y:p.y})));if(wk.h!=null&&Math.abs(wk.h-a.h)>0.05)nr.h=wk.h;
+  nr.mw=nr.pts.map(()=>true);nr.ml=ml.map(x=>x||null);nr.md=md;S.rooms.push(nr);S.cur=nr.id;wk=null;selWall=selV=null;commit();fit();
+  const G=gaps(nr);toast(G.length?'Комната создана, разрыв '+fmt(G[0].g,1,0)+' см — проверьте углы':'Комната создана: '+fmt(stats(nr).A,2)+' м²',G.length>0);renderAll()}
+function walkBack(){if(!wk)return;if(wk.step==='len'&&wk.ml.length){wk.ml.pop();wk.md.pop();wk.pts.pop();wk.prev=wk.ml[wk.ml.length-1]||0}else if(wk.step==='len'){wk.step='pt';wk.pts=[]}else if(wk.step==='pt')wk.step='h';renderPlan();renderMBar();focusK()}
+/* ---------- diagonal: corrects the angles, wall lengths stay ---------- */
+function startDiag(){const r=cur();if(!r)return;if(r.pts.length<4){toast('Диагональ нужна для комнат от 4 углов',true);return}meas=null;wk=null;wm=null;dg={pick:1,a:null,b:null};selWall=selV=null;renderAll();renderMBar()}
+function renderDiagBar(b){const r=cur();if(!r){dg=null;b.hidden=true;return}b.hidden=false;
+  if(dg.b==null){b.innerHTML=`<div class="mb-h"><span class="mb-t">Диагональ</span><span class="mb-s">${dg.a==null?'угол 1 из 2':'угол 2 из 2'}</span></div><div class="mb-s" style="margin:0 0 8px">Нажмите на плане ${dg.a==null?'первый угол':'второй угол — не соседний с '+vn(dg.a)}.</div><div class="row"><span class="hspace"></span><button class="btn ghost" id="gCancel">Отмена</button></div>`;return}
+  const L=dist(r.pts[dg.a],r.pts[dg.b]);
+  b.innerHTML=`<div class="mb-h"><span class="mb-t">Диагональ ${vn(dg.a)}–${vn(dg.b)}</span><span class="mb-s">по чертежу ${fm(L)} м</span></div>
+  <div class="row"><input id="gIn" class="f mbig" enterkeyhint="done" inputmode="decimal" autocomplete="off" value="" placeholder="${fm(L)}" aria-label="Диагональ, м"><button class="btn tape" id="gNext">Записать</button><button class="btn ghost" id="gCancel">Отмена</button></div>
+  <div class="mb-s">Измерьте лазером от угла до угла. Длины стен останутся, поправятся углы.</div>`}
+function diagPick(r,k){const n=r.pts.length;if(dg.a==null)dg.a=k;else{if(k===dg.a||md_(k-dg.a,n)===1||md_(dg.a-k,n)===1){toast('Выберите не соседний угол',true);return}dg.b=k;dg.pick=null}
+  renderPlan();renderMBar();if(dg.b!=null){const x=$('#gIn');if(x)(kbPrep(x),x.focus({preventScroll:true}))}}
+function applyDiag(r,a,b,Dl){const p=r.pts,n=p.length,P=p[(a+1)%n],R=dist(P,p[b]),v=md_(a-1,n),pv=md_(a-2,n),Lw=(r.ml&&r.ml[v])||dist(p[v],p[a]);
+  const q=circX(p[a],Dl,P,R,p[b]);if(!q)return false;const phi=Math.atan2(q.y-P.y,q.x-P.x)-Math.atan2(p[b].y-P.y,p[b].x-P.x);
+  for(let k=md_(a+2,n);k!==a;k=md_(k+1,n))p[k]=rot(p[k],P,phi);
+  if(pv!==a){const Lp=dist(p[pv],p[v]),q2=circX(p[pv],Lp,p[a],Lw,p[v]);if(q2)p[v]=q2}
+  r.md=p.map((x,k)=>uv(x,p[(k+1)%n]));r.diags=(r.diags||[]).filter(d=>!((d.a===a&&d.b===b)||(d.a===b&&d.b===a)));r.diags.push({a,b,L:Dl});return true}
+function submitDiag(){const inp=$('#gIn'),r=cur();if(!inp||!dg||!r||dg.b==null)return;clearTimeout(mT);const v=parseLaser(inp.value);if(!(v>0))return;
+  if(!applyDiag(r,dg.a,dg.b,v*100)){toast('Такая диагональ не складывается со стенами — проверьте замер',true);return}
+  beep();const a=dg.a;dg=null;commit();const n=r.pts.length;toast('Диагональ '+fmt(v,3,2)+' м записана, угол '+vn(md_(a+1,n))+': '+fmt(angleAt(r.pts,md_(a+1,n)),1,0)+'°');renderAll()}
+/* ---------- own room shapes as templates ---------- */
+const TPLKEY='zamer-tpl-v1';
+function loadTpls(){try{return JSON.parse(localStorage.getItem(TPLKEY)||'[]')}catch(e){return[]}}
+function saveTpl(r){const xs=r.pts.map(p=>p.x),ys=r.pts.map(p=>p.y),mx=Math.min(...xs),my=Math.min(...ys);const L=loadTpls();
+  L.push({id:uid(),name:r.name+' · '+r.pts.length+' угл., '+fmt(stats(r).A,1)+' м²',pts:r.pts.map(p=>({x:r1(p.x-mx),y:r1(p.y-my)}))});
+  try{localStorage.setItem(TPLKEY,JSON.stringify(L.slice(-40)))}catch(e){}toast('Форма сохранена в образцы');if(openL)renderSide()}
+/* ---------- AutoCAD plan (DXF) as an underlay ---------- */
+const UKEY='zamer-under-v1';let UND={};try{UND=JSON.parse(localStorage.getItem(UKEY)||'{}')||{}}catch(e){UND={}}
+const ukey=()=>S.curObj+'|'+(S.curFloor||1);
+function U(){return UND[ukey()]||null}
+function saveUnder(){try{const o={};for(const k in UND){const u=UND[k];o[k]={...u};delete o[k]._d;delete o[k]._f;delete o[k]._fh}localStorage.setItem(UKEY,JSON.stringify(o))}catch(e){toast('Чертёж слишком большой для памяти телефона: он работает, но после перезапуска его нужно загрузить снова',true)}}
+function uLayersOn(u){return Object.keys(u.L).filter(n=>u.L[n].on!==false)}
+function underPath(u){if(u._d)return u._d;let d='';uLayersOn(u).forEach(n=>{const s=u.L[n].s;for(let i=0;i<s.length;i+=4)d+='M'+s[i]+' '+s[i+1]+'L'+s[i+2]+' '+s[i+3]});u._d=d;return d}
+function underFlat(u,hard){const ck=hard?'_fh':'_f';if(u[ck])return u[ck];const a=[];uLayersOn(u).forEach(n=>{if(hard&&/ \(двери, дуги\)$/.test(n))return;const s=u.L[n].s;for(let i=0;i<s.length;i++)a.push(s[i])});u[ck]=a;return a}
+function underSVG(){const u=U();if(!u||!u.show)return'';const k=view.k,tx=W/2-view.x*k,ty=H/2-view.y*k;
+  let s=`<g class="under${u.dim?' dim':''}"><path transform="matrix(${k},0,0,${k},${tx},${ty})" vector-effect="non-scaling-stroke" d="${underPath(u)}"/>`;
+  if(u.t&&u.t.length<600&&k>0.25)u.t.forEach(([x,y,h,str])=>{const q=toS({x,y}),fs=Math.max(8,Math.min(22,h*k));if(q.x<-50||q.y<-20||q.x>W+50||q.y>H+20)return;s+=`<text x="${q.x.toFixed(1)}" y="${q.y.toFixed(1)}" font-size="${fs.toFixed(1)}">${esc(str)}</text>`});
+  return s+'</g>'}
+/* underlay geometry near a point, for snaps */
+function underNear(w,R){const u=U();if(!u||!u.show)return{sg:[],P:[]};const f=underFlat(u),sg=[],P=[];
+  for(let i=0;i<f.length;i+=4){const x1=f[i],y1=f[i+1],x2=f[i+2],y2=f[i+3];if(Math.min(x1,x2)>w.x+R||Math.max(x1,x2)<w.x-R||Math.min(y1,y2)>w.y+R||Math.max(y1,y2)<w.y-R)continue;
+    const a={x:x1,y:y1},b={x:x2,y:y2};if(dist(w,a)<R)P.push(a);if(dist(w,b)<R)P.push(b);const q=footOn(w,a,b);if(q&&dist(q,w)<R)sg.push({a,b});if(sg.length>60)break}return{sg,P}}
+/* --- DXF reader: LINE, (LW)POLYLINE with bulges, ARC, CIRCLE, ELLIPSE, SPLINE, INSERT (nested blocks), TEXT, MTEXT --- */
+function parseDXF(txt){const lines=txt.split(/\r\n|\r|\n/),G=[];for(let i=0;i+1<lines.length;i+=2){const c=parseInt(lines[i],10);if(isNaN(c))continue;G.push([c,lines[i+1].trim()])}
+  const ents=(a,b)=>{const out=[];let cur=null;for(let i=a;i<b;i++){const [c,v]=G[i];if(c===0){cur={t:v,g:[]};out.push(cur)}else if(cur)cur.g.push([c,v])}return out};
+  let units=0;const blocks={},layers={};let E=[];
+  for(let i=0;i<G.length;i++){if(!(G[i][0]===0&&G[i][1]==='SECTION'))continue;const name=G[i+1]&&G[i+1][1];let j=i+2;while(j<G.length&&!(G[j][0]===0&&G[j][1]==='ENDSEC'))j++;
+    if(name==='HEADER'){for(let k=i;k<j;k++)if(G[k][0]===9&&G[k][1]==='$INSUNITS'){const q=G[k+1];if(q&&q[0]===70)units=+q[1]}}
+    else if(name==='TABLES'){ents(i+2,j).forEach(e=>{if(e.t!=='LAYER')return;const gv=c=>{const q=e.g.find(x=>x[0]===c);return q?q[1]:null};const n=gv(2);if(n!=null)layers[n]={off:(+gv(62)||0)<0||((+gv(70)||0)&1)===1}})}
+    else if(name==='BLOCKS'){const es=ents(i+2,j);let blk=null;es.forEach(e=>{if(e.t==='BLOCK'){const gv=c=>{const q=e.g.find(x=>x[0]===c);return q?q[1]:null};blk={name:gv(2),bx:+gv(10)||0,by:+gv(20)||0,e:[]};blocks[blk.name]=blk}else if(e.t==='ENDBLK')blk=null;else if(blk)blk.e.push(e)})}
+    else if(name==='ENTITIES')E=ents(i+2,j);i=j}
+  return{units,blocks,layers,E}}
+function dxfGeometry(DX){const segs={},texts=[];let cnt=0;const MAX=200000;
+  const add=(lay,x1,y1,x2,y2)=>{if(cnt>=MAX)return;(segs[lay]||(segs[lay]=[])).push(x1,y1,x2,y2);cnt++};
+  const mul=(A,B)=>[A[0]*B[0]+A[2]*B[1],A[1]*B[0]+A[3]*B[1],A[0]*B[2]+A[2]*B[3],A[1]*B[2]+A[3]*B[3],A[0]*B[4]+A[2]*B[5]+A[4],A[1]*B[4]+A[3]*B[5]+A[5]];
+  const ap=(M,x,y)=>[M[0]*x+M[2]*y+M[4],M[1]*x+M[3]*y+M[5]];
+  const poly=(M,lay,pts,closed)=>{const n=pts.length;for(let i=0;i<n-(closed?0:1);i++){const a=pts[i],b=pts[(i+1)%n];
+      if(a.b){const dx=b.x-a.x,dy=b.y-a.y,ch=Math.hypot(dx,dy);if(ch<1e-9)continue;const th=4*Math.atan(a.b),r=ch/(2*Math.sin(th/2)),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,h=r*Math.cos(th/2);
+        const cx=mx-dy/ch*h,cy=my+dx/ch*h,s0=Math.atan2(a.y-cy,a.x-cx),N=Math.max(2,Math.ceil(Math.abs(th)/(10*D)));let px=a.x,py=a.y;
+        for(let k=1;k<=N;k++){const t=s0+th*k/N,qx=cx+Math.abs(r)*Math.cos(t),qy=cy+Math.abs(r)*Math.sin(t);const P=ap(M,px,py),Q=ap(M,k===N?b.x:qx,k===N?b.y:qy);add(lay,P[0],P[1],Q[0],Q[1]);px=qx;py=qy}}
+      else{const P=ap(M,a.x,a.y),Q=ap(M,b.x,b.y);add(lay,P[0],P[1],Q[0],Q[1])}}};
+  const SOFT=' (двери, дуги)',hasArc={},bArc=(nm,d=0)=>{if(nm in hasArc)return hasArc[nm];const b=D_.blocks[nm];hasArc[nm]=false;if(!b||d>8)return false;const v=b.e.some(e=>e.t==='ARC'||(e.t==='INSERT'&&bArc((e.g.find(x=>x[0]===2)||[])[1],d+1)));hasArc[nm]=v;return v};
+  const arc=(M,lay,cx,cy,r,a0,a1)=>{lay=/ \(двери, дуги\)$/.test(lay)?lay:lay+SOFT;if(a1<=a0)a1+=360;const N=Math.max(2,Math.ceil((a1-a0)/10));const pts=[];for(let k=0;k<=N;k++){const t=(a0+(a1-a0)*k/N)*D;pts.push({x:cx+r*Math.cos(t),y:cy+r*Math.sin(t)})}poly(M,lay,pts,false)};
+  const walk=(list,M,pl,depth,soft)=>{for(let i=0;i<list.length;i++){const e=list[i],g=e.g,gv=(c,d)=>{const q=g.find(x=>x[0]===c);return q?q[1]:d},gn=(c,d=0)=>{const v=parseFloat(gv(c,d));return isNaN(v)?d:v};
+      if(gv(67)==='1')continue;let lay=gv(8,'0');if(lay==='0'&&pl)lay=pl.replace(/ \(двери, дуги\)$/,'');if(D_.layers[lay]&&D_.layers[lay].off)continue;if(soft)lay=lay+SOFT;
+      const t=e.t;
+      if(t==='LINE'){const P=ap(M,gn(10),gn(20)),Q=ap(M,gn(11),gn(21));add(lay,P[0],P[1],Q[0],Q[1])}
+      else if(t==='LWPOLYLINE'){const pts=[];g.forEach(([c,v])=>{if(c===10)pts.push({x:+v,y:0,b:0});else if(c===20&&pts.length)pts[pts.length-1].y=+v;else if(c===42&&pts.length)pts[pts.length-1].b=+v});poly(M,lay,pts,(gn(70)&1)===1)}
+      else if(t==='POLYLINE'){const pts=[];let j=i+1;for(;j<list.length&&list[j].t==='VERTEX';j++){const vg=list[j].g,vv=c=>{const q=vg.find(x=>x[0]===c);return q?+q[1]:0};if(vv(70)&16)continue;pts.push({x:vv(10),y:vv(20),b:vv(42)})}
+        if(list[j]&&list[j].t==='SEQEND')j++;i=j-1;if(!(gn(70)&64))poly(M,lay,pts,(gn(70)&1)===1)}
+      else if(t==='ARC')arc(M,lay,gn(10),gn(20),gn(40),gn(50),gn(51));
+      else if(t==='CIRCLE')arc(M,lay,gn(10),gn(20),gn(40),0,360);
+      else if(t==='ELLIPSE'){const cx=gn(10),cy=gn(20),mx=gn(11),my=gn(21),ra=gn(40,1),p0=gn(41,0);let p1=gn(42,2*Math.PI);if(p1<=p0)p1+=2*Math.PI;const N=Math.max(4,Math.ceil((p1-p0)/(10*D))),pts=[];
+        for(let k=0;k<=N;k++){const tt=p0+(p1-p0)*k/N,c=Math.cos(tt),s=Math.sin(tt);pts.push({x:cx+mx*c-my*ra*s,y:cy+my*c+mx*ra*s})}poly(M,lay,pts,false)}
+      else if(t==='SPLINE'){const f=[],c=[];g.forEach(([cc,v])=>{if(cc===11)f.push({x:+v,y:0});else if(cc===21&&f.length)f[f.length-1].y=+v;else if(cc===10)c.push({x:+v,y:0});else if(cc===20&&c.length)c[c.length-1].y=+v});poly(M,lay,f.length>1?f:c,false)}
+      else if(t==='INSERT'&&depth<8){const b=D_.blocks[gv(2)];if(!b)continue;const sx=gn(41,1),sy=gn(42,1),ro=gn(50)*D,cs=Math.cos(ro),sn=Math.sin(ro);
+        const nc=Math.max(1,gn(70,1)),nr=Math.max(1,gn(71,1)),dc=gn(44),dr=gn(45);
+        for(let ci=0;ci<nc;ci++)for(let ri=0;ri<nr;ri++){const px=gn(10)+cs*ci*dc-sn*ri*dr,py=gn(20)+sn*ci*dc+cs*ri*dr;
+          const Mi=mul([1,0,0,1,px,py],mul([cs,sn,-sn,cs,0,0],mul([sx,0,0,sy,0,0],[1,0,0,1,-b.bx,-b.by])));walk(b.e,mul(M,Mi),lay,depth+1,soft||bArc(gv(2)))}}
+      else if(t==='TEXT'||t==='MTEXT'){let s=g.filter(x=>x[0]===3).map(x=>x[1]).join('')+gv(1,'');s=s.replace(/\\[PpNn]/g,' ').replace(/\\[A-Za-z][^;\\]*;/g,'').replace(/[{}]/g,'').replace(/%%[cC]/g,'⌀').trim();if(!s)continue;
+        const P=ap(M,gn(10),gn(20)),hs=Math.hypot(M[0],M[1]);texts.push([P[0],P[1],gn(40,2.5)*hs,s.slice(0,40),lay])}}};
+  const D_=DX;walk(DX.E,[1,0,0,1,0,0],null,0);return{segs,texts,cnt}}
+async function importDXF(file){if(/\.dwg$/i.test(file.name)){toast('DWG открыть нельзя: в AutoCAD сохраните план как DXF («Сохранить как» → DXF) и загрузите его',true);return}
+  const buf=await file.arrayBuffer();let txt;try{txt=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){txt=new TextDecoder('windows-1251').decode(buf)}
+  if(!/SECTION/.test(txt.slice(0,5000))&&!/ENTITIES/.test(txt)){toast('Это не текстовый DXF. Сохраните план из AutoCAD как «DXF ASCII»',true);return}
+  const D=parseDXF(txt),G=dxfGeometry(D);if(!G.cnt){toast('В файле не нашлось линий плана',true);return}
+  let mnx=1e18,mny=1e18,mxx=-1e18,mxy=-1e18;for(const n in G.segs){const s=G.segs[n];for(let i=0;i<s.length;i+=2){if(s[i]<mnx)mnx=s[i];if(s[i]>mxx)mxx=s[i];if(s[i+1]<mny)mny=s[i+1];if(s[i+1]>mxy)mxy=s[i+1]}}
+  const ext=Math.max(mxx-mnx,mxy-mny);const UK={1:2.54,2:30.48,4:0.1,5:1,6:100,14:10};let k=UK[D.units];
+  if(!k)k=ext>6000?0.1:ext<200?100:1;   /* no units in the file: guess mm / m / cm from the size */
+  const r=v=>Math.round(v*10)/10,L={};for(const n in G.segs){const s=G.segs[n],o=new Array(s.length);for(let i=0;i<s.length;i+=2){o[i]=r((s[i]-mnx)*k);o[i+1]=r((mxy-s[i+1])*k)}L[n]={s:o,on:true}}
+  const T=G.texts.slice(0,2000).map(([x,y,h,s])=>[r((x-mnx)*k),r((mxy-y)*k),r(h*k),s]);
+  UND[ukey()]={name:file.name,L,t:T,show:true,dim:false,w:r((mxx-mnx)*k),h:r((mxy-mny)*k)};saveUnder();
+  view.x=(mxx-mnx)*k/2;view.y=(mxy-mny)*k/2;view.k=Math.max(.03,Math.min(20,Math.min(W/((mxx-mnx)*k||1),H/((mxy-mny)*k||1))*0.9));
+  renderAll();toast('Чертёж загружен: '+G.cnt+' линий, '+fmt((mxx-mnx)*k/100,1)+' × '+fmt((mxy-mny)*k/100,1)+' м. Нажмите «+ Комната», потом внутри комнаты на чертеже')}
+/* --- tap inside a room on the plan: find its contour --- */
+function planRoomAt(w){const u=U();if(!u||!u.show)return false;
+  {const nb=underNear(w,16/view.k);if(nb.P.length)return false}   /* tapped right at a corner: start a point there */
+  const poly=traceRoom(u,w);if(!poly){toast('Комната на чертеже не замкнута (или широкий проём). Поставьте точку в углу и обведите вручную — «Нарисовать от руки»',true);return true}
+  const a=curApt(),nr=newRoom(a,'Комната '+(aptRooms().length+1),poly);if(wk&&wk.h!=null&&Math.abs(wk.h-a.h)>0.05)nr.h=wk.h;nr.plan=poly.map(p=>({x:p.x,y:p.y}));
+  S.rooms.push(nr);S.cur=nr.id;wk=null;commit();toast('Контур взят с чертежа: '+fmt(Math.abs(sArea(poly))/1e4,2)+' м². Мерьте стены — по очереди');startMeasure(0);return true}
+function traceRoom(u,w){const f=underFlat(u,true),C=5,R=60,HALF=1500,N=Math.ceil(2*HALF/C),x0=w.x-HALF,y0=w.y-HALF,wall=new Uint8Array(N*N);
+  for(let i=0;i<f.length;i+=4){const x1=f[i],y1=f[i+1],x2=f[i+2],y2=f[i+3];if(Math.max(x1,x2)<x0||Math.min(x1,x2)>x0+2*HALF||Math.max(y1,y2)<y0||Math.min(y1,y2)>y0+2*HALF)continue;
+    const L=Math.hypot(x2-x1,y2-y1),st=Math.max(1,Math.ceil(L/(C*0.5)));for(let k=0;k<=st;k++){const ix=Math.floor((x1+(x2-x1)*k/st-x0)/C),iy=Math.floor((y1+(y2-y1)*k/st-y0)/C);if(ix>=0&&iy>=0&&ix<N&&iy<N)wall[ix+iy*N]=1}}
+  const Dt=new Int32Array(N*N);for(let i=0;i<N*N;i++)Dt[i]=wall[i]?0:1e8;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=x+y*N;let d=Dt[i];if(x>0)d=Math.min(d,Dt[i-1]+3);if(y>0){d=Math.min(d,Dt[i-N]+3);if(x>0)d=Math.min(d,Dt[i-N-1]+4);if(x<N-1)d=Math.min(d,Dt[i-N+1]+4)}Dt[i]=d}
+  for(let y=N-1;y>=0;y--)for(let x=N-1;x>=0;x--){const i=x+y*N;let d=Dt[i];if(x<N-1)d=Math.min(d,Dt[i+1]+3);if(y<N-1){d=Math.min(d,Dt[i+N]+3);if(x<N-1)d=Math.min(d,Dt[i+N+1]+4);if(x>0)d=Math.min(d,Dt[i+N-1]+4)}Dt[i]=d}
+  const toW2=(x,y)=>({x:x0+(x+.5)*C,y:y0+(y+.5)*C});
+  const flood=(s0,ok)=>{if(!ok(s0))return null;const reg=new Uint8Array(N*N),q=new Int32Array(N*N);let qh=0,qt=0,cnt=0;reg[s0]=1;q[qt++]=s0;
+    while(qh<qt){const i=q[qh++],x=i%N,y=(i/N)|0;cnt++;if(x===0||y===0||x===N-1||y===N-1)return null;for(const j of[i-1,i+1,i-N,i+N])if(!reg[j]&&ok(j)){reg[j]=1;q[qt++]=j}}
+    return cnt*C*C/1e4>400?null:reg};
+  const trace=reg=>{let st=-1;for(let i=0;i<N*N;i++)if(reg[i]){st=i;break}const dirs=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];let x=st%N,y=(st/N)|0,dir=0;const out=[];
+    for(let s=0;s<N*8;s++){out.push(toW2(x,y));let ok=false;for(let k=0;k<8;k++){const nd=(dir+6+k)%8,nx=x+dirs[nd][0],ny=y+dirs[nd][1];if(reg[nx+ny*N]){x=nx;y=ny;dir=nd;ok=true;break}}if(!ok||(x===st%N&&y===((st/N)|0)&&out.length>3))break}return out};
+  const sx=Math.floor((w.x-x0)/C),sy=Math.floor((w.y-y0)/C),s0=sx+sy*N,th=R/C*3;
+  /* pass 1: walls thickened so door openings close — the room without its doorways */
+  const reg1=flood(s0,j=>Dt[j]>th);if(!reg1)return null;
+  let P1=dpClosed(trace(reg1),C*2.2);if(P1.length<3)return null;P1=offsetPoly(P1,R+C*0.5);P1=cleanPoly(P1);if(P1.length<3)return null;
+  /* pass 2: thin walls, but only inside the room found above (+7 cm) — brings back columns and small jogs */
+  const lim=offsetPoly(P1,7),inside=new Uint8Array(N*N);let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;lim.forEach(p=>{bx0=Math.min(bx0,p.x);by0=Math.min(by0,p.y);bx1=Math.max(bx1,p.x);by1=Math.max(by1,p.y)});
+  for(let y=Math.max(0,Math.floor((by0-y0)/C));y<=Math.min(N-1,Math.ceil((by1-y0)/C));y++)for(let x=Math.max(0,Math.floor((bx0-x0)/C));x<=Math.min(N-1,Math.ceil((bx1-x0)/C));x++)if(pip(toW2(x,y),lim))inside[x+y*N]=1;
+  let s2=s0;if(!(inside[s2]&&Dt[s2]>3)){let bd=1e9;for(let i=0;i<N*N;i++)if(reg1[i]&&Dt[i]>3){const d=Math.abs(i%N-sx)+Math.abs(((i/N)|0)-sy);if(d<bd){bd=d;s2=i}}}
+  const reg2=flood(s2,j=>inside[j]&&Dt[j]>3);if(!reg2)return P1.map(p=>({x:r1(p.x),y:r1(p.y)}));
+  let P=dpClosed(trace(reg2),C*2.2);if(P.length<3)return P1.map(p=>({x:r1(p.x),y:r1(p.y)}));
+  P=offsetPoly(P,C*1.5);P=P.map(p=>snapPlanCorner(u,p,20)||p);P=cleanPoly(removeBumps(cleanPoly(P)));return P.length>=3?P.map(p=>({x:r1(p.x),y:r1(p.y)})):null}
+/* doorways and window niches leave a shallow bump outside the wall line: cut it off along the line */
+function lineDist(p,a,b){const L=dist(a,b)||1;return Math.abs((b.x-a.x)*(a.y-p.y)-(a.x-p.x)*(b.y-a.y))/L}
+function removeBumps(P,maxD=55,maxW=260){let again=true,guard=0;while(again&&guard++<50){again=false;const n=P.length;if(n<6)break;
+  outer:for(let i=0;i<n;i++)for(let k=2;k<=6&&k<n-2;k++){const j=(i+k)%n,A=P[i],B=P[j],pa=P[(i-1+n)%n],nb=P[(j+1)%n];
+    if(dist(A,B)>maxW||dist(A,B)<20)continue;if(lineDist(A,pa,nb)>3||lineDist(B,pa,nb)>3)continue;const u1=uv(pa,A),u2=uv(A,B),u3=uv(B,nb);if(u1.x*u2.x+u1.y*u2.y<0.99||u2.x*u3.x+u2.y*u3.y<0.99)continue;
+    const mid=[];for(let s=1;s<k;s++)mid.push(P[(i+s)%n]);if(mid.some(m=>lineDist(m,A,B)>maxD))continue;
+    const Q=[];for(let s=0;s<n;s++){const t=(i+s)%n;if(s>0&&s<k)continue;Q.push(P[t])}if(mid.some(m=>pip(m,Q)))continue;
+    P=Q;again=true;break outer}}return P}
+function pip(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a.y>p.y)!==(b.y>p.y))&&(p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x))c=!c}return c}
+function dpClosed(pts,tol){if(pts.length<4)return pts;let a=0,b=0,bd=0;for(let i=0;i<pts.length;i++){const d=dist(pts[0],pts[i]);if(d>bd){bd=d;b=i}}
+  const dp=(arr)=>{if(arr.length<3)return arr;const A=arr[0],B=arr[arr.length-1];let mi=0,md=0;for(let i=1;i<arr.length-1;i++){const d=segDist(arr[i],A,B);if(d>md){md=d;mi=i}}
+    if(md<=tol)return[A,B];const l=dp(arr.slice(0,mi+1)),r=dp(arr.slice(mi));return l.slice(0,-1).concat(r)};
+  const c1=dp(pts.slice(a,b+1)),c2=dp(pts.slice(b).concat([pts[0]]));return c1.slice(0,-1).concat(c2.slice(0,-1))}
+function segDist(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;if(!L2)return dist(p,a);let t=((p.x-a.x)*dx+(p.y-a.y)*dy)/L2;t=Math.max(0,Math.min(1,t));return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t)}
+function offsetPoly(p,d){const n=p.length,L=[];for(let i=0;i<n;i++){const o=outward(p,i),a=p[i],b=p[(i+1)%n];L.push({a:{x:a.x+o.x*d,y:a.y+o.y*d},b:{x:b.x+o.x*d,y:b.y+o.y*d}})}
+  return L.map((l,i)=>{const m=L[(i-1+n)%n],q=lineX(m.a,m.b,l.a,l.b);return q&&dist(q,l.a)<d*4?q:l.a})}
+function lineX(a,b,c,d){const rx=b.x-a.x,ry=b.y-a.y,sx=d.x-c.x,sy=d.y-c.y,den=rx*sy-ry*sx;if(Math.abs(den)<1e-9)return null;const t=((c.x-a.x)*sy-(c.y-a.y)*sx)/den;return{x:a.x+rx*t,y:a.y+ry*t}}
+function snapPlanCorner(u,p,R){const nb=underNear(p,R);let best=null,bd=R;nb.P.forEach(q=>{const d=dist(p,q);if(d<bd){bd=d;best=q}});
+  const sg=nb.sg;for(let i=0;i<sg.length;i++)for(let j=i+1;j<sg.length;j++){const a=sg[i],b=sg[j],u1=uv(a.a,a.b),u2=uv(b.a,b.b);if(Math.abs(u1.x*u2.y-u1.y*u2.x)<0.34)continue;const q=lineX(a.a,a.b,b.a,b.b);if(q){const d=dist(p,q);if(d<bd*0.999){bd=d;best=q}}}
+  return best?{x:best.x,y:best.y}:null}
+function cleanPoly(P){let changed=true;while(changed&&P.length>3){changed=false;for(let i=0;i<P.length;i++){const n=P.length,a=P[(i-1+n)%n],b=P[i],c=P[(i+1)%n];
+    if(dist(a,b)<6){P.splice(i,1);changed=true;break}const u1=uv(a,b),u2=uv(b,c);if(Math.abs(u1.x*u2.y-u1.y*u2.x)<0.07&&(u1.x*u2.x+u1.y*u2.y)>0){P.splice(i,1);changed=true;break}}}return P}
+/* --- export: plan left, fact right, below both (plan as block PLAN, fact on top) --- */
+function planFactDXF(){const u=U();if(!u)return null;const rs=visRooms();const o=[];const P=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(a[i],a[i+1])};const f=v=>(+v).toFixed(1);
+  const X=x=>x*10,Y=y=>-y*10;let mnx=0,mny=0,mxx=u.w||0,mxy=u.h||0;rs.forEach(r=>r.pts.forEach(p=>{mnx=Math.min(mnx,p.x);mny=Math.min(mny,p.y);mxx=Math.max(mxx,p.x);mxy=Math.max(mxy,p.y)}));
+  const Wd=(mxx-mnx)*10,Hd=(mxy-mny)*10,gap=Math.max(Wd,Hd)*0.25+1000,th=Math.max(60,Math.min(250,Math.max(Wd,Hd)*0.009));
+  const LAY=[['PLAN',8],['FACT_WALLS',1],['FACT_DIMS',5],['FACT_TEXT',7],['FACT_OPENINGS',4],['FACT_GAPS',1],['TITLES',7]];
+  P(0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1009',9,'$DWGCODEPAGE',3,'ANSI_1251',9,'$INSUNITS',70,4,0,'ENDSEC');
+  P(0,'SECTION',2,'TABLES',0,'TABLE',2,'LTYPE',70,1,0,'LTYPE',2,'CONTINUOUS',70,0,3,'Solid line',72,65,73,0,40,0,0,'ENDTAB');
+  P(0,'TABLE',2,'LAYER',70,LAY.length);LAY.forEach(([n,c])=>P(0,'LAYER',2,n,70,0,62,c,6,'CONTINUOUS'));P(0,'ENDTAB');
+  P(0,'TABLE',2,'STYLE',70,1,0,'STYLE',2,'STANDARD',70,0,40,0,41,1,50,0,71,0,42,2.5,3,'arial.ttf',4,'',0,'ENDTAB',0,'ENDSEC');
+  const line=(lay,c,x1,y1,x2,y2,dx,dy)=>P(0,'LINE',8,lay,62,c,10,f(X(x1)+dx),20,f(Y(y1)+dy),30,0,11,f(X(x2)+dx),21,f(Y(y2)+dy),31,0);
+  const text=(lay,c,x,y,h,s,rot,dx,dy)=>P(0,'TEXT',8,lay,62,c,10,f(x+dx),20,f(y+dy),30,0,40,f(h),1,dxfStr(s),50,f(rot||0),72,1,11,f(x+dx),21,f(y+dy),31,0);
+  P(0,'SECTION',2,'BLOCKS',0,'BLOCK',8,'PLAN',2,'PLAN',70,0,10,0,20,0,30,0,3,'PLAN');
+  uLayersOn(u).forEach(n=>{const s=u.L[n].s;for(let i=0;i<s.length;i+=4)P(0,'LINE',8,'PLAN',62,256,10,f(X(s[i])),20,f(Y(s[i+1])),30,0,11,f(X(s[i+2])),21,f(Y(s[i+3])),31,0)});
+  (u.t||[]).forEach(([x,y,h,s])=>P(0,'TEXT',8,'PLAN',62,256,10,f(X(x)),20,f(Y(y)),30,0,40,f(h*10),1,dxfStr(s)));
+  P(0,'ENDBLK',8,'PLAN',0,'ENDSEC',0,'SECTION',2,'ENTITIES');
+  const fact=(dx,dy)=>rs.forEach(r=>{const p=r.pts,n=p.length,st=stats(r),c=centroid(p);
+    for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n];line('FACT_WALLS',1,a.x,a.y,b.x,b.y,dx,dy);const ow=outward(p,i),L=dist(a,b),ang=-Math.atan2(b.y-a.y,b.x-a.x)/D;let rr=ang;if(rr>90)rr-=180;if(rr<-90)rr+=180;
+      text('FACT_DIMS',5,X((a.x+b.x)/2-ow.x*25),Y((a.y+b.y)/2-ow.y*25),th,fmt(L/100,3,2)+(wallH(r,i)!==roomH(r)?' (h '+fm(wallH(r,i))+')':''),rr,dx,dy)}
+    r.openings.forEach(op=>{if(op.wall>=n)return;const a=p[op.wall],b=p[(op.wall+1)%n],L=dist(a,b);if(L<1)return;const w=Math.min(op.w,L),of=Math.max(0,Math.min(op.off,L-w)),ux=(b.x-a.x)/L,uy=(b.y-a.y)/L,ow=outward(p,op.wall);
+      const A={x:a.x+ux*of,y:a.y+uy*of},B={x:a.x+ux*(of+w),y:a.y+uy*(of+w)};line('FACT_OPENINGS',4,A.x+ow.x*8,A.y+ow.y*8,B.x+ow.x*8,B.y+ow.y*8,dx,dy);line('FACT_OPENINGS',4,A.x,A.y,A.x+ow.x*8,A.y+ow.y*8,dx,dy);line('FACT_OPENINGS',4,B.x,B.y,B.x+ow.x*8,B.y+ow.y*8,dx,dy);
+      let rr=-Math.atan2(uy,ux)/D;if(rr>90)rr-=180;if(rr<-90)rr+=180;text('FACT_OPENINGS',4,X((A.x+B.x)/2+ow.x*45),Y((A.y+B.y)/2+ow.y*45),th*0.8,OPT[op.type]+' '+fm(op.w)+'×'+fm(op.h)+(op.type==='window'&&op.sill?' от пола '+fm(op.sill):''),rr,dx,dy)});
+    gaps(r).forEach(g=>{const a=p[g.i],b=p[(g.i+1)%n];text('FACT_GAPS',1,X((a.x+b.x)/2),Y((a.y+b.y)/2)-th*2.6,th*0.8,'разрыв '+fmt(g.g,1,0)+' см',0,dx,dy)});
+    text('FACT_TEXT',7,X(c.x),Y(c.y)+th*0.8,th*1.3,r.name,0,dx,dy);text('FACT_TEXT',7,X(c.x),Y(c.y)-th*0.9,th,fmt(st.A)+' м², h '+fm(roomH(r))+' м, стены '+fmt(st.net)+' м²',0,dx,dy)});
+  const t0=Y(mny)+th*4,o2=Wd+gap,o3=-(Hd+gap);
+  P(0,'INSERT',8,'PLAN',2,'PLAN',10,0,20,0,30,0);text('TITLES',7,X(mnx)+Wd/2,t0,th*2,'ПЛАН (чертёж)',0,0,0);
+  fact(o2,0);text('TITLES',7,X(mnx)+Wd/2,t0,th*2,'ФАКТ (замер)',0,o2,0);
+  P(0,'INSERT',8,'PLAN',2,'PLAN',10,0,20,f(o3),30,0);fact(0,o3);text('TITLES',7,X(mnx)+Wd/2,t0,th*2,'ПЛАН + ФАКТ (план — блок PLAN, удаляется одним щелчком)',0,0,o3);
+  P(0,'ENDSEC',0,'EOF');return o.join('\r\n')+'\r\n'}
+function roomFromPlan(w){return typeof planRoomAt==='function'?planRoomAt(w):false}
+function startMeasure(i){const r=cur();if(!r)return;wm=null;placing=null;om=null;dg=null;wk=null;if(is3d)set3d(false);mode='select';drawPts=[];const n=r.pts.length;
+  meas={i,dir:sArea(r.pts)>0?-1:1,done:[],fin:false};r.mw=[];r.ml=[];r.md=r.pts.map((a,k)=>uv(a,r.pts[(k+1)%n]));
+  {const u=U();if(u&&u.show)u.dim=true}selWall=i;selV=null;openL=openR=false;renderAll();renderMBar();focusM()}
+function nextRoomInChain(){if(!meas||!meas.chain||!meas.chain.length)return;const ch=meas.chain.slice();const id=ch.shift();pickRoom(id);startMeasure(0);if(meas)meas.chain=ch}
+function finishMeasure(){meas=null;selWall=null;{const u=U();if(u&&u.dim){u.dim=false;u.show=false;saveUnder();toast('Замер окончен: чертёж скрыт, остался факт. «Чертёж» в инструментах вернёт его')}}commit();renderAll()}
 function submitMeas(){const inp=$('#mIn'),r=cur();if(!inp||!meas||!r)return;clearTimeout(mT);const n=r.pts.length,i=meas.i,v=parseLaser(inp.value);
-  if(v>0){const ok=measureWall(r,i,v*100);if(i===n-1&&!meas.single)r.closeMeas=fmt(v,3,2);toast(ok?'Записано: '+fmt(v,3,2)+' м':'Записано '+fmt(v,3,2)+' м, но размеры не сходятся — перемерьте соседние стены',!ok)}
-  if(meas.single){meas=null;selWall=i;commit();return}
+  if(v>0){const ok=measureWall(r,i,v*100,meas.dir);beep();toast(ok?'Записано: '+fmt(v,3,2)+' м':'Контроль: '+fmt(v,3,2)+' м')}
   if(!meas.done.includes(i))meas.done.push(i);const nx=nextWall(n);
-  if(nx<0){meas.fin=true;selWall=null;r.copied=false}else{meas.i=nx;selWall=nx}commit();renderMBar();focusM()}
+  if(nx<0){meas.fin=true;selWall=null;r.copied=false;const G=gaps(r);if(G.length)toast('Разрыв '+fmt(G[0].g,1,0)+' см: стена '+vn(G[0].i)+'–'+vn((G[0].i+1)%n),true);
+    if(meas.chain&&meas.chain.length){const m0=meas;setTimeout(()=>{if(meas===m0&&meas.fin)safe(nextRoomInChain)},G.length?2600:1000)}}
+  else{meas.i=nx;selWall=nx}commit();renderMBar();focusM()}
 function nextWall(n){for(let s=1;s<=n;s++){const c=(((meas.i+meas.dir*s)%n)+n)%n;if(!meas.done.includes(c))return c}return-1}
 const isCW=(r,dir)=>(dir>0)===(sArea(r.pts)>0);
 /* tap a wall while measuring: jump to it; tapping the neighbour on the other side reverses the direction */
 function tapMeas(t){const r=cur();if(!r)return;const n=r.pts.length;
-  if(meas.single){meas.i=t;renderMBar();focusM();return}
   const ref=meas.done.length?meas.done[meas.done.length-1]:meas.i;
   if(!meas.fin&&t===(((ref-meas.dir)%n)+n)%n&&!meas.done.includes(t))meas.dir=-meas.dir;
-  meas.done=meas.done.filter(x=>x!==t);meas.i=t;meas.fin=false;selWall=t;renderPlan();renderMBar();focusM()}
+  meas.done=meas.done.filter(x=>x!==t);if(r.mw)r.mw[t]=false;meas.i=t;meas.fin=false;selWall=t;renderPlan();renderMBar();focusM()}
 /* windows and doors: tap where it goes, then its sizes are asked one by one (laser-friendly) */
 const PL={window:'окно',door:'дверь',arch:'проём',tgap:'проём'};
 const OSTEPS={window:[['w','Ширина окна'],['h','Высота окна'],['slope','Глубина откоса']],
@@ -867,7 +1133,7 @@ function placeOpening(r,g){const ty=placing.type,sp=ghostSpan(r,g,ty);
   placing=null;ghost=null;om={id:o.id,k:0};selWall=g.i;commit();renderMBar();focusO()}
 const TSTEPS={tgap:[['len','Длина проёма']],stair:[['qty','Количество ступеней']]};
 const tObj=r=>tm?(tm.kind==='tgap'?(r.tgaps||[]):(r.stairs||[])).find(x=>x.id===tm.id):null;
-function focusT(){const x=$('#tIn');if(x){x.focus({preventScroll:true});x.select()}}
+function focusT(){const x=$('#tIn');if(x){(kbPrep(x),x.focus({preventScroll:true}));x.select()}}
 function setTVal(r,o,f,v){if(f==='qty'){o.qty=Math.max(1,Math.round(v));return}if(tm.kind==='tgap'){const n=r.pts.length,L=dist(r.pts[o.wall],r.pts[(o.wall+1)%n]),c=o.off+o.len/2;o.len=Math.min(r1(v),L);o.off=r1(Math.max(0,Math.min(c-o.len/2,L-o.len)));return}o[f]=r1(v)}
 function renderTBar(b,r){const o=tObj(r);if(!o){tm=null;b.hidden=true;b.innerHTML='';return}b.hidden=false;
   const steps=TSTEPS[tm.kind];if(tm.k>=steps.length)tm.k=steps.length-1;const [f,lab]=steps[tm.k],isQ=f==='qty';
@@ -882,7 +1148,7 @@ function submitT(){const inp=$('#tIn'),r=cur();if(!inp||!tm||!r)return;clearTime
 document.addEventListener('input',e=>{if(e.target.id!=='tIn'||!tm)return;clearTimeout(mT);const t=e.target,r=cur(),o=r&&tObj(r),f=TSTEPS[tm.kind][tm.k][0];if(f==='qty')return;
   const x=parseLaser(t.value);if(o&&x>0){setTVal(r,o,f,x*100);renderPlan()}
   mT=setTimeout(()=>{if(tm&&t.isConnected&&t.value!==t.defaultValue&&parseLaser(t.value)>0)submitT()},autoDelay(e))});
-function focusO(){const x=$('#oIn');if(x){x.focus({preventScroll:true});x.select()}}
+function focusO(){const x=$('#oIn');if(x){(kbPrep(x),x.focus({preventScroll:true}));x.select()}}
 function renderOBar(b,r){b.hidden=false;
   if(placing){b.innerHTML=`<div class="mb-h"><span class="mb-t">Куда поставить ${PL[placing.type]}?</span></div>
     <div class="mb-s" style="margin:0 0 8px">Тапните по стене в том месте, где оно стоит. Потом размеры попросят по очереди, можно лазером.</div>
@@ -901,6 +1167,8 @@ function submitO(){const inp=$('#oIn'),r=cur();if(!inp||!om||!r)return;clearTime
   commit();renderMBar();renderPlan();focusO()}
 document.addEventListener('input',e=>{if(e.target.id!=='oIn')return;clearTimeout(mT);const t=e.target;livePreviewO(t.value);
   mT=setTimeout(()=>{if(om&&t.isConnected&&t.value!==t.defaultValue&&parseLaser(t.value)>0)submitO()},autoDelay(e))});
+document.addEventListener('input',e=>{if(e.target.id!=='kIn'&&e.target.id!=='gIn')return;clearTimeout(mT);const t=e.target,f=t.id==='kIn'?submitWalk:submitDiag;
+  mT=setTimeout(()=>{if(t.isConnected&&t.value!==t.defaultValue&&parseLaser(t.value)>0)safe(f)},autoDelay(e))});
 document.addEventListener('input',e=>{if(e.target.id!=='mIn')return;clearTimeout(mT);const t=e.target;
   mT=setTimeout(()=>{if(meas&&t.isConnected&&t.value!==t.defaultValue&&parseLaser(t.value)>0)submitMeas()},autoDelay(e))});
 
@@ -929,7 +1197,7 @@ function build3d(refit){if(!T)return;const g=T.g;while(g.children.length){const 
     f:new THREE.MeshLambertMaterial({color:0xb99b76,side:THREE.DoubleSide}),fc:new THREE.MeshLambertMaterial({color:0xdcc095,side:THREE.DoubleSide}),
     e:new THREE.LineBasicMaterial({color:0x4d5961}),wo:new THREE.MeshLambertMaterial({color:0xe9e5dc,transparent:true,opacity:0.35}),tile:new THREE.MeshLambertMaterial({color:0x86cfc9}),tf:new THREE.MeshLambertMaterial({color:0x86cfc9,side:THREE.DoubleSide}),sf:new THREE.MeshLambertMaterial({color:0xcfc4b2,side:THREE.DoubleSide}),pl:new THREE.MeshLambertMaterial({color:0x8d6e63})};
   const cr=cur(),t=10;let hM=0;
-  S.rooms.forEach(r=>{const isC=cr&&r.id===cr.id,n=r.pts.length,lv=(flr(r)-1)*(aptOf(r).h+30),oth=flr(r)!==(S.curFloor||1);
+  S.rooms.forEach(r=>{if(!inObj(r))return;const isC=cr&&r.id===cr.id,n=r.pts.length,lv=(flr(r)-1)*(aptOf(r).h+30),oth=flr(r)!==(S.curFloor||1);
     const fg=new THREE.ShapeGeometry(new THREE.Shape(r.pts.map(p=>new THREE.Vector2(p.x/100,-p.y/100))));const fl=new THREE.Mesh(fg,tileOn(r)?M.tf:scrOn(r)?M.sf:isC?M.fc:M.f);fl.rotation.x=-Math.PI/2;fl.position.y=lv/100;g.add(fl);
     for(let i=0;i<n;i++){const A=r.pts[i],B=r.pts[(i+1)%n],L=dist(A,B);if(L<1)continue;const ux=(B.x-A.x)/L,uy=(B.y-A.y)/L;hM=Math.max(hM,wallH(r,i)+lv);
       wallPieces(r,i).forEach(pc=>{let s0=pc.s0,s1=pc.s1;if(s0<=0.01)s0-=t/2;if(s1>=L-0.01)s1+=t/2;const len=(s1-s0)/100,hh=(pc.y1-pc.y0)/100;if(len<=0.001||hh<=0.001)return;
@@ -964,24 +1232,31 @@ function statsHTML(st){return`<dl class="st">
   <dt>Объём</dt><dd>${fmt(st.vol)} м³</dd></dl></details>`}
 function renderSide(){const r=cur(),a=curApt(),rs=aptRooms();
   let h=`<div class="row" style="margin-bottom:6px"><button class="btn" data-view="exec">Исполнительная схема</button><button class="btn" data-view="rep">Отчёт</button><span class="hspace"></span><button class="btn ghost icon" data-close="1" aria-label="Закрыть">×</button></div>
+  <h2>Объект</h2>
+  <div class="row"><select class="f" id="objSel" style="flex:1" aria-label="Объект">${S.objs.map(x=>`<option value="${x.id}"${x.id===S.curObj?' selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn" id="newObj">+ Объект</button></div>
+  <div class="fld"><span>Название</span><input class="f" style="width:170px" data-of2="name" value="${esc(curObj().name)}"></div>
+  <div class="fld"><span>Адрес</span><input class="f" style="width:170px" data-of2="addr" value="${esc(curObj().addr||'')}" placeholder="ул., дом"></div>
+  <div class="fld"><span>Заказчик</span><input class="f" style="width:170px" data-of2="client" value="${esc(curObj().client||'')}" placeholder="ФИО, телефон"></div>
+  ${S.objs.length>1?`<button class="btn ghost" id="delObj" style="margin-top:6px">Удалить объект</button>`:''}
   <h2>Квартира</h2>
-  <div class="row"><select class="f" id="aptSel" style="flex:1" aria-label="Квартира">${S.apts.map(x=>`<option value="${x.id}"${x.id===a.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn" id="newAptBtn">+ Квартира</button></div>
-  ${showNewApt?`<div class="newapt"><div class="fld"><span>Название</span><input class="f" id="naName" style="width:150px" value="Квартира ${S.apts.length+1}"></div>
+  <div class="row"><select class="f" id="aptSel" style="flex:1" aria-label="Квартира">${objApts().map(x=>`<option value="${x.id}"${x.id===a.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn" id="newAptBtn">+ Квартира</button></div>
+  ${showNewApt?`<div class="newapt"><div class="fld"><span>Название</span><input class="f" id="naName" style="width:150px" value="Квартира ${objApts().length+1}"></div>
     <div class="fld"><span>Высота потолков, м</span><input class="f n" id="naH" inputmode="decimal" value="${fm(a.h)}"></div>
     <div class="row" style="margin-top:8px"><button class="btn tape" id="createApt">Создать и нарисовать</button><button class="btn ghost" id="cancelApt">Отмена</button></div></div>`:''}
   <div class="fld"><span>Название</span><input class="f" style="width:150px" data-af="name" value="${esc(a.name)}"></div>
   <div class="fld"><span>Высота потолков, м</span><input class="f n" inputmode="decimal" data-af="h" value="${fm(a.h)}"></div>
   <p class="note" style="margin-top:0">Все стены квартиры берут эту высоту. Отдельную стену можно поправить в «Размерах».</p>
-  ${S.apts.length>1?`<button class="btn ghost" id="delApt" style="margin-top:6px">Удалить квартиру</button>`:''}
+  ${objApts().length>1?`<button class="btn ghost" id="delApt" style="margin-top:6px">Удалить квартиру</button>`:''}
   <h2>Этаж</h2>
   <div class="row"><select class="f" id="floorSel" aria-label="Этаж">${floorsOf(a.id).map(f=>`<option value="${f}"${f===(S.curFloor||1)?' selected':''}>${f} этаж</option>`).join('')}</select>
     <button class="btn tape" id="flCopy">Скопировать на этаж выше</button></div>
   <div class="row" style="margin-top:6px"><button class="btn" id="flMeasAll"${rs.length?'':' disabled'}>Перемерить весь этаж</button><button class="btn ghost" id="flNew">+ Пустой этаж</button></div>
   <p class="note">Копия переносит все комнаты, проёмы и отделку на этаж выше и сразу запускает перемер всех стен по очереди.</p>
   <h2>Помещения</h2><div class="rooms">${rs.map(x=>`<button class="room${r&&x.id===r.id?' on':''}" data-room="${x.id}"><span>${esc(x.name)}${x.copied?' <small style="color:var(--tape)">• перемерить</small>':''}</span><small>${fmt(stats(x).A,1)} м²</small></button>`).join('')||'<p class="note">Комнат пока нет.</p>'}</div>
-  <div class="row" style="margin-top:10px"><button class="btn tape" data-draw="new">Нарисовать комнату</button><select class="f" id="tpl" aria-label="Шаблон"><option value="rect">Прямоугольник</option><option value="slant">Со скосом</option><option value="L">Г-образная</option><option value="bay">С эркером</option></select><button class="btn" id="addRoom">Шаблон</button></div>`;
+  <div class="row" style="margin-top:10px"><button class="btn tape" data-draw="new">Нарисовать комнату</button><select class="f" id="tpl" aria-label="Образец"><option value="rect">Прямоугольник</option>${loadTpls().map(t=>`<option value="u:${t.id}">${esc(t.name)}</option>`).join('')}</select><button class="btn" id="addRoom">Из образца</button><button class="btn ghost icon" id="delTpl" title="Удалить выбранный образец" aria-label="Удалить образец">×</button></div><p class="note">Образцы — формы комнат, которые вы уже измерили (кнопка «В образцы» после замера).</p>`;
   if(r)h+=`<h2>Комната</h2>
   <div class="fld"><span>Название</span><input class="f" style="width:150px" data-rf="name" value="${esc(r.name)}"></div>
+  <div class="fld"><span>Высота стен комнаты, м</span><input class="f n" inputmode="decimal" data-rh="1" value="${r.h!=null?fm(r.h):''}" placeholder="${fm(curApt().h)}"></div>
   <div class="row" style="margin:8px 0 0"><button class="btn" id="dupRoom">Копия рядом</button><button class="btn ghost" id="delRoom">Удалить комнату</button></div>
   <h2>Отделка комнаты</h2>
   <div class="row"><button class="btn${r.tile&&r.tile.on?' on':''}" data-ttog="1">Кафель</button><button class="btn${scrOn(r)?' on':''}" data-stog="1">Стяжка</button><button class="btn${plinOn(r)?' on':''}" data-ptog="1">Плинтус ${fmt(plinH(r),0)} см</button><button class="btn${ceilOn(r)?' on':''}" data-ctog="1">Потолок</button></div>
@@ -995,8 +1270,13 @@ function renderSide(){const r=cur(),a=curApt(),rs=aptRooms();
   ${plinOn(r)?`<div class="fld"><span>Высота плинтуса, см</span><input class="f n" inputmode="decimal" data-pf="h" value="${fmt(plinH(r),1,0)}"></div>
   <p class="note" style="margin-top:0">Плинтус: ${fmt(stats(r).plinth)} м, в дверях и проёмах не ставится.</p>`:''}
   <h2>Итоги по комнате</h2><div id="sideStats">${statsHTML(stats(r))}</div>`;
-  h+=`<h2>Рисование</h2><label class="chk"><input type="checkbox" id="grid5"${S.grid5?' checked':''}> Шаг 5 см</label>
-  <p class="note">Когда рисуете комнату пальцем или тянете угол, точки встают на круглые размеры, кратные 5 см (3,45 · 3,50 · 3,55 м), так набросок получается аккуратнее. Без галочки шаг 1 см. На замер лазером и ввод цифр не влияет: введённые размеры записываются точно.</p>`;
+  {const u=U();h+=`<h2>Чертёж AutoCAD (DXF)</h2>${u?`<p class="note" style="margin-top:0">${esc(u.name)} · ${fmt((u.w||0)/100,1)} × ${fmt((u.h||0)/100,1)} м</p>
+    <div class="row"><button class="btn" id="undShow">${u.show?'Скрыть':'Показать'}</button><button class="btn" id="undLoad">Заменить</button><button class="btn ghost" id="undDel">Удалить</button></div>
+    <details class="more"><summary>Слои чертежа</summary>${Object.keys(u.L).map(n=>`<label class="chk"><input type="checkbox" data-ulay="${esc(n)}"${u.L[n].on!==false?' checked':''}> ${esc(n)} <small style="color:var(--muted)">${u.L[n].s.length/4}</small></label>`).join('')}<p class="note">Выключите мебель, штриховки и размеры — так комната по нажатию находится точнее.</p></details>`
+    :`<div class="row"><button class="btn tape" id="undLoad">Загрузить план DXF</button></div><p class="note">План из AutoCAD ляжет бледным фоном на этот этаж. «+ Комната» → нажмите внутри комнаты на чертеже: контур возьмётся с плана, а вы мерите стены лазером. Где факт отличается, чертится факт.</p>`}`}
+  h+=`<h2>Лазер</h2><div class="fld"><span>Лазер отдаёт</span><select class="f" id="luSel">${[['auto','авто'],['m','метры'],['mm','миллиметры'],['cm','сантиметры']].map(([v,l])=>`<option value="${v}"${(S.lu||'auto')===v?' selected':''}>${l}</option>`).join('')}</select></div>
+  <label class="chk"><input type="checkbox" id="beepChk"${S.beep!==false?' checked':''}> Звук и вибрация после записи</label>
+  <label class="chk"><input type="checkbox" id="kbChk"${S.kb!==false?' checked':''}> Своя клавиатура (цифры с запятой, РУС/ЛАТ)</label>`;
   h+=`<h2>Данные</h2>${wipeAsk?`<div class="newapt" style="border-color:var(--bad)"><b>Удалить все квартиры, этажи, комнаты и замеры?</b><p class="note" style="margin:4px 0 8px">Сразу после удаления всё можно вернуть кнопкой ↶ «Назад».</p>
     <div class="row"><button class="btn del" id="wipeYes" style="background:var(--bad);color:#fff">Да, удалить всё</button><button class="btn ghost" id="wipeNo">Отмена</button></div></div>`
     :`<button class="btn del" id="wipeAll" style="background:var(--bad);color:#fff;border-color:var(--bad)">Удалить всё</button>`}`;
@@ -1016,11 +1296,10 @@ function renderRight(){if(tab==='fin')tab='walls';const r=cur();let h=`<div clas
       <input class="f n${r.wh[i]!=null?' slant':''}" inputmode="decimal" data-wh="${i}" value="${r.wh[i]!=null?fm(r.wh[i]):''}" placeholder="${fm(ah)}" title="Пусто — высота квартиры">
       <span class="row" style="flex-wrap:nowrap;gap:2px"><button class="btn icon" data-split="${i}" title="Разделить стену" aria-label="Разделить стену">+</button><button class="btn icon" data-delv="${j}" title="Удалить угол ${vn(j)}" aria-label="Удалить угол"${n<=3?' disabled':''}>−</button></span>`}
     h+=`</div>`;
-    const Lc=dist(p[n-1],p[0]),meas=num(r.closeMeas)*100;let diff='';
-    if(isFinite(meas)){const d=Lc-meas;diff=`<div class="diff ${Math.abs(d)<=1?'good':'bad'}" style="margin-top:6px">${Math.abs(d)<=1?'Сходится':'Расхождение'}: ${d>0?'+':''}${fm(d)} м</div>`}
-    h+=`<div class="closebox">Проверка: стена ${vn(n-1)}–${vn(0)} по плану ${fm(Lc)} м
-      <div class="row" style="margin-top:8px"><input class="f n" inputmode="decimal" data-rf="closeMeas" value="${esc(r.closeMeas)}" placeholder="м"><span style="color:var(--muted)">по рулетке</span></div>${diff}</div>
-      <details class="more" data-more="help"${moreHelp?' open':''}><summary>Подсказка</summary><p class="note">Стена ${vn(n-1)}–${vn(0)} замыкает контур, её длина получается из остальных. Сравните с рулеткой: если есть расхождение, какая-то стена, скорее всего, не под 90°.</p><p class="note">Высота: пустое поле — стена берёт высоту квартиры (${fm(ah)} м). Впишите своё значение, чтобы поправить отдельную стену.</p></details>`}
+    {const G=gaps(r);h+=`<div class="closebox">${G.length?G.map(g=>`<div class="diff bad">Стена ${vn(g.i)}–${vn((g.i+1)%n)}: разрыв ${fmt(g.g,1,0)} см</div>`).join(''):(r.md?'<div class="diff good">Контур сходится</div>':'Стены ещё не измерены лазером.')}
+      <div class="row" style="margin-top:8px"><button class="btn" id="mDiag">Диагональ</button><button class="btn" id="mTpl">Сохранить в образцы</button></div></div>
+      `}
+      h+=`<details class="more" data-more="help"${moreHelp?' open':''}><summary>Подсказка</summary><p class="note">Замер идёт против часовой стрелки, углы сохраняются. Последняя стена контрольная: если она не сходится, на плане мигает красный разрыв. Тогда измерьте диагональ — программа уточнит углы.</p><p class="note">Высота: пустое поле — стена берёт высоту квартиры (${fm(ah)} м). Впишите своё значение, чтобы поправить отдельную стену.</p></details>`}
   else if(tab==='ops'){
     h+=`<div class="row" style="margin-bottom:8px"><button class="btn" data-addop="door">+ Дверь</button><button class="btn" data-addop="window">+ Окно</button><button class="btn" data-addop="arch">+ Проём</button></div>`;
     if(!r.openings.length)h+=`<p class="note">Проёмов пока нет. Выберите стену на плане и добавьте дверь или окно.</p>`;
@@ -1232,7 +1511,7 @@ function buildSheets(noFrame){const a=curApt(),rs=aptRooms(),pages=[];let pg,y;c
   pg.text('Выполнил:',x0,y,{h:3,c:'muted'});pg.text(execName(),x0+28,y,{h:3.4,b:true});
   pg.text('Подпись:',x0+100,y,{h:3,c:'muted'});pg.line(x0+122,y+0.8,AREA.x1,y+0.8,{w:0.25});y+=11;
   pg.text('Дата:',x0,y,{h:3,c:'muted'});pg.text(signDate(),x0+28,y,{h:3.4,b:true});
-  if(!noFrame)pages.forEach((p,i)=>frame(p,i+1,pages.length,a.name+', '+(S.curFloor||1)+' эт.'));return pages}
+  if(!noFrame)pages.forEach((p,i)=>frame(p,i+1,pages.length,objLabel()+', '+a.name+', '+(S.curFloor||1)+' эт.'));return pages}
 
 function frame(pg,no,total,obj){pg.rect(20,5,185,287,{w:0.5,layer:'FRAME'});const y=277;pg.line(20,y,205,y,{w:0.5,layer:'FRAME'});
   const cols=[[20,60,'Объект',obj],[80,55,'Документ','Исполнительная схема'],[135,45,'Выполнил',execName()],[180,25,'Лист',no+' из '+total]];
@@ -1318,13 +1597,15 @@ async function sendAll(){const btns=document.querySelectorAll('.exbtn');btns.for
   try{const {pages,txt,floors}=await allReports();const bn=('Замер '+curApt().name).replace(/[\\/:*?"<>|]+/g,' ').trim();
     const pdf=await makePDF(pages),dxfB=cp1251(makeDXF(pages)),txtB=new TextEncoder().encode(txt);
     const files=[new File([pdf],bn+' — исполнительная схема.pdf',{type:'application/pdf'}),new File([dxfB],bn+' — чертёж.dxf',{type:'application/dxf'}),new File([txtB],bn+' — отчёт.txt',{type:'text/plain'})];
+    {const pf=planFactDXF();if(pf)files.push(new File([cp1251(pf)],bn+' — план и факт.dxf',{type:'application/dxf'}))}
     const what=`PDF, DXF и текстовый отчёт${floors>1?', все '+floors+' этажа':''}`;let shared=false;
     if(navigator.canShare&&navigator.share){try{if(navigator.canShare({files})){await navigator.share({files,title:bn});shared=true;exMsg('Выберите Telegram: уйдут сразу '+what)}}catch(e){if(e&&e.name==='AbortError'){exMsg('Отправка отменена');shared=true}}}
-    if(!shared){const z=makeZip([{name:files[0].name,data:new Uint8Array(await pdf.arrayBuffer())},{name:files[1].name,data:dxfB},{name:files[2].name,data:txtB}]);
+    if(!shared){const z=makeZip([{name:files[0].name,data:new Uint8Array(await pdf.arrayBuffer())},{name:files[1].name,data:dxfB},{name:files[2].name,data:txtB}].concat(files[3]?[{name:files[3].name,data:new Uint8Array(await files[3].arrayBuffer())}]:[]));
       await saveBlob(bn+' — все отчёты.zip',z);exMsg('Здесь нельзя открыть «Поделиться», поэтому все отчёты ('+what+') сохранены одним архивом — отправьте его в Telegram')}}
   catch(err){exMsg(err&&err.message==='load'?'Не удалось загрузить модуль PDF. Проверьте интернет и попробуйте ещё раз':'Не получилось собрать отчёты: '+(err&&err.message||err))}
   finally{btns.forEach(b=>b.disabled=false)}}
-async function exportFiles(kind){if(kind==='tg')return sendAll();const btns=document.querySelectorAll('.exbtn');btns.forEach(b=>b.disabled=true);exMsg('Готовлю файлы…');
+async function exportFiles(kind){if(kind==='tg')return sendAll();
+  if(kind==='pf'){const s=planFactDXF();if(!s){exMsg('На этом этаже нет загруженного чертежа');return}const bn=baseName();await saveBlob(bn+' — план и факт (DXF).zip',makeZip([{name:bn+' — план и факт.dxf',data:cp1251(s)}]));return}const btns=document.querySelectorAll('.exbtn');btns.forEach(b=>b.disabled=true);exMsg('Готовлю файлы…');
   try{try{await prep3D()}catch(e){}const pages=buildSheets(),bn=baseName();
     if(kind==='pdf'){await saveBlob(bn+'.pdf',await makePDF(pages))}
     else if(kind==='dxf'){const dx=cp1251(makeDXF(pages));await saveBlob(bn+' (DXF).zip',makeZip([{name:bn+'.dxf',data:dx}]))}
@@ -1339,10 +1620,10 @@ async function exportFiles(kind){if(kind==='tg')return sendAll();const btns=docu
 function renderExec(){const a=curApt(),pages=buildSheets();
   if(aptRooms().length&&!(img3d&&img3d.key===JSON.stringify([aptRooms().map(r=>[r.pts,r.openings,r.wh,r.tile,r.screed,r.name]),curApt().h])))prep3D().then(()=>{if(page==='exec')renderExec()}).catch(()=>{});
   $('#exec').innerHTML=`<div class="exhead noprint"><div><h1>Исполнительная схема</h1><p class="sub" style="margin:0">${esc(a.name)}, ${S.curFloor||1} этаж: ${pages.length} ${pages.length===1?'лист':pages.length<5?'листа':'листов'} А4</p></div>
-    <div class="exfields"><label>Этаж<select class="f" id="floorSel2">${floorsOf(a.id).map(f=>`<option value="${f}"${f===(S.curFloor||1)?' selected':''}>${f} этаж</option>`).join('')}</select></label>${S.apts.length>1?`<label>Квартира<select class="f" id="aptSel2">${S.apts.map(x=>`<option value="${x.id}"${x.id===a.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
+    <div class="exfields"><label>Этаж<select class="f" id="floorSel2">${floorsOf(a.id).map(f=>`<option value="${f}"${f===(S.curFloor||1)?' selected':''}>${f} этаж</option>`).join('')}</select></label>${objApts().length>1?`<label>Квартира<select class="f" id="aptSel2">${objApts().map(x=>`<option value="${x.id}"${x.id===a.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}
       <label>Выполнил<input class="f" data-ex="executor" value="${esc(execName())}"></label>
       <label>Дата<input class="f" data-ex="signDate" value="${esc(signDate())}" style="width:110px"></label></div>
-    <div class="row"><button class="btn tape exbtn" data-ex-do="tg">Отправить всё в Telegram</button><button class="btn exbtn" data-ex-do="pdf">Скачать PDF</button><button class="btn exbtn" data-ex-do="dxf">Скачать DXF</button><button class="btn ghost" id="printBtn">Печать</button></div>
+    <div class="row"><button class="btn tape exbtn" data-ex-do="tg">Отправить всё в Telegram</button><button class="btn exbtn" data-ex-do="pdf">Скачать PDF</button><button class="btn exbtn" data-ex-do="dxf">Скачать DXF</button>${U()?'<button class="btn exbtn" data-ex-do="pf">План / факт DXF</button>':''}<button class="btn ghost" id="printBtn">Печать</button></div>
     <p class="saved" id="exMsg" style="margin:0">DXF сохраняется в архиве .zip — так его можно скачать из этого окна. «Отправить всё» шлёт сразу всё: PDF, DXF и текстовый отчёт по всем этажам.</p></div>
   <div class="sheets">${pages.map(p=>`<div class="a4">${pageSVG(p)}</div>`).join('')}</div>`}
 
@@ -1355,7 +1636,7 @@ function roomReport(r,idx){const st=stats(r),n=r.pts.length,p=r.pts;
   const angles=p.map((_,i)=>({v:vn(i),a:angleAt(p,i)}));
   return{r,idx,st,walls,ops,angles}}
 function repText(){const a=curApt(),rs=aptRooms();const L=[];let TA=0,TW=0,TC=0,TT=0,TP=0,TS=0,cN=0,TSC=0;
-  L.push('ОТЧЁТ ПО ЗАМЕРАМ');L.push(`${a.name}, ${S.curFloor||1} этаж, высота потолков ${fm(a.h)} м`);L.push(`Выполнил: ${execName()}, дата: ${signDate()}`);L.push('');
+  L.push('ОТЧЁТ ПО ЗАМЕРАМ');{const o=curObj();L.push('Объект: '+[o.name,o.addr].filter(Boolean).join(', ')+(o.client?'; заказчик: '+o.client:''))}L.push(`${a.name}, ${S.curFloor||1} этаж, высота потолков ${fm(a.h)} м`);L.push(`Выполнил: ${execName()}, дата: ${signDate()}`);L.push('');
   rs.forEach((r,ri)=>{const R=roomReport(r,ri),st=R.st;TA+=st.A;TW+=st.net;if(ceilOn(r)){TC+=st.ceil;cN++}if(tileOn(r)){TT+=st.tileA;TS+=st.stairQ||0}if(scrOn(r))TSC+=st.scrA;if(plinOn(r))TP+=st.plinth;
     L.push(`${ri+1}. ${r.name.toUpperCase()}`);
     L.push(`Пол: ${fmt(st.A)} м²`);L.push(`Периметр: ${fmt(st.per)} м`);
@@ -1376,7 +1657,7 @@ function repText(){const a=curApt(),rs=aptRooms();const L=[];let TA=0,TW=0,TC=0,
   return L.join('\n')}
 function renderRep(){const a=curApt(),rs=aptRooms();let TA=0,TW=0,TC=0,TT=0,TP=0,TS=0,cN=0,TSC=0;
   let h=`<div class="exhead noprint"><div><h1>Отчёт по замерам</h1><p class="sub" style="margin:0">${esc(a.name)}, ${S.curFloor||1} этаж: ${rs.length} помещ., высота потолков ${fm(a.h)} м. Выполнил ${esc(execName())}, ${esc(signDate())}</p></div>
-    <div class="exfields"><label>Этаж<select class="f" id="floorSel2">${floorsOf(a.id).map(f=>`<option value="${f}"${f===(S.curFloor||1)?' selected':''}>${f} этаж</option>`).join('')}</select></label>${S.apts.length>1?`<label>Квартира<select class="f" id="aptSel2">${S.apts.map(x=>`<option value="${x.id}"${x.id===a.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}</div>
+    <div class="exfields"><label>Этаж<select class="f" id="floorSel2">${floorsOf(a.id).map(f=>`<option value="${f}"${f===(S.curFloor||1)?' selected':''}>${f} этаж</option>`).join('')}</select></label>${objApts().length>1?`<label>Квартира<select class="f" id="aptSel2">${objApts().map(x=>`<option value="${x.id}"${x.id===a.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>`:''}</div>
     <div class="row"><button class="btn tape exbtn" id="repTg">Отправить всё в Telegram</button><button class="btn exbtn" id="repTxt">Скачать .txt</button><button class="btn" id="repCopy">Скопировать текстом</button></div>
     <p class="saved" id="exMsg" style="margin:0"></p></div>`;
   if(!rs.length)h+=`<p class="sub">В квартире пока нет комнат.</p>`;
@@ -1447,7 +1728,7 @@ function renderAll(){
   $('#vPlan').hidden=page!=='plan';$('#vEst').hidden=page!=='est';$('#vRep').hidden=page!=='rep';$('#vMat').hidden=page!=='mat';$('#vExec').hidden=page!=='exec';
   document.querySelectorAll('.tools [data-mode]').forEach(b=>b.classList.toggle('on',mode==='select'&&!is3d&&!meas));$('#measBtn').classList.toggle('on',!!meas);
   document.querySelectorAll('.tools [data-draw]').forEach(b=>b.classList.toggle('on',mode==='draw'&&drawTarget===b.dataset.draw));
-  $('#snapAng').checked=!!S.snapAng;{const g5=$('#grid5');if(g5)g5.checked=!!S.grid5}$('#undoBtn').disabled=!undoStack.length;$('#undoTool').disabled=!undoStack.length;$('#redoTool').disabled=!redoStack.length;
+  $('#snapAng').checked=!!S.snapAng;$('#undoBtn').disabled=!undoStack.length;$('#undoTool').disabled=!undoStack.length;$('#redoTool').disabled=!redoStack.length;
   $('#b2d').classList.toggle('on',!is3d);$('#b3d').classList.toggle('on',is3d);
   $('#flLab').textContent=(S.curFloor||1)+' этаж';$('#flDown').disabled=(S.curFloor||1)<=1;
   {const r0=cur();$('#tileTools').hidden=!(page==='plan'&&r0&&floorOn(r0));$('#stairBtn').hidden=!(r0&&tileOn(r0))}
@@ -1457,7 +1738,10 @@ function renderAll(){
 function placeBeside(pts){if(!visRooms().length)return pts;const b=bbox(visRooms()),xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),mx=Math.min(...xs),my=Math.min(...ys);
   return pts.map(p=>({x:p.x-mx+b.x1+60,y:p.y-my+b.y0}))}
 
-document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if((t.id==='mNext'||t.id==='oNext'||t.id==='tNext')&&performance.now()<skipClickUntil)return;const r=cur(),d=t.dataset;
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(['mNext','oNext','tNext','kNext','gNext'].includes(t.id)&&performance.now()<skipClickUntil)return;const r=cur(),d=t.dataset;
+  if(d.turn&&wk){wk.turn=+d.turn;wk.angAsk=false;renderPlan();renderMBar();focusK();return}
+  if(d.head&&wk){wk.head0=+d.head;renderPlan();renderMBar();focusK();return}
+  if(d.angside&&wk){const a=num(($('#kAng')||{}).value);if(a>0&&a<360){wk.turn=(+d.angside)*(180-a);wk.angAsk=false;renderPlan();renderMBar();focusK()}return}
   if(d.exDo){exportFiles(d.exDo);return}
   if(d.close){openL=openR=false;applyPanels();return}
   if(d.view){page=d.view;openL=openR=false;renderAll();if(page==='plan')requestAnimationFrame(()=>{is3d?render3d():renderPlan()});return}
@@ -1496,10 +1780,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     case 'b3d':openL=openR=false;set3d(true);renderAll();break;
     case 'newAptBtn':showNewApt=!showNewApt;renderSide();break;
     case 'cancelApt':showNewApt=false;renderSide();break;
-    case 'createApt':{const nm=($('#naName').value||'').trim()||('Квартира '+(S.apts.length+1));const hv=num($('#naH').value);
-      const a={id:uid(),name:nm,h:hv>0?hv*100:270};S.apts.push(a);S.curApt=a.id;S.cur=null;showNewApt=false;commit();startDraw('new');break}
-    case 'delApt':{if(S.apts.length<2)break;const id=S.curApt;S.apts=S.apts.filter(a=>a.id!==id);S.rooms=S.rooms.filter(x=>x.aptId!==id);S.curApt=S.apts[0].id;S.cur=null;commit();break}
-    case 'addRoom':{const k=$('#tpl').value;const nr=newRoom(curApt(),'Комната '+(aptRooms().length+1),placeBeside(TPL[k]()));S.rooms.push(nr);S.cur=nr.id;selWall=selV=null;commit();fit();renderPlan();break}
+    case 'createApt':{const nm=($('#naName').value||'').trim()||('Квартира '+(objApts().length+1));const hv=num($('#naH').value);
+      const a={id:uid(),name:nm,h:hv>0?hv*100:270,objId:S.curObj};S.apts.push(a);S.curApt=a.id;S.cur=null;showNewApt=false;commit();startDraw('new');break}
+    case 'delApt':{if(objApts().length<2)break;const id=S.curApt;S.apts=S.apts.filter(a=>a.id!==id);S.rooms=S.rooms.filter(x=>x.aptId!==id);S.curApt=objApts()[0].id;S.cur=null;commit();break}
+    case 'delTpl':{const k=$('#tpl').value;if(k.startsWith('u:')){try{localStorage.setItem(TPLKEY,JSON.stringify(loadTpls().filter(t=>'u:'+t.id!==k)))}catch(e){}renderSide();toast('Образец удалён')}break}
+    case 'addRoom':{const k=$('#tpl').value,ut=k.startsWith('u:')&&loadTpls().find(t=>'u:'+t.id===k);const nr=newRoom(curApt(),'Комната '+(aptRooms().length+1),placeBeside(ut?ut.pts.map(p=>({x:p.x,y:p.y})):TPL.rect()));S.rooms.push(nr);S.cur=nr.id;selWall=selV=null;commit();fit();renderPlan();break}
     case 'dupRoom':{if(!r)break;const c=JSON.parse(JSON.stringify(r));c.id=uid();c.name=r.name+' (копия)';c.openings.forEach(o=>o.id=uid());c.pts=placeBeside(c.pts);S.rooms.push(c);S.cur=c.id;commit();fit();renderPlan();break}
     case 'delRoom':{if(!r)break;S.rooms=S.rooms.filter(x=>x.id!==r.id);S.cur=null;commit();break}
     case 'zIn':if(is3d&&T){T.rad/=1.25;render3d()}else{zoomAt(W/2,H/2,1.25);renderPlan()}break;
@@ -1509,10 +1794,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     case 'undoBtn':case 'undoTool':undo();break;
     case 'redoTool':redo();break;
     case 'measBtn':if(meas){meas=null;selWall=null;renderAll()}else startMeasure(selWall!=null?selWall:0);break;
-    case 'mBack':if(meas&&r&&meas.done.length){meas.i=meas.done.pop();meas.fin=false;selWall=meas.i;renderPlan();renderRight();renderMBar();focusM()}break;
+    case 'mBack':if(meas&&r&&meas.done.length){meas.i=meas.done.pop();if(r.mw)r.mw[meas.i]=false;meas.fin=false;selWall=meas.i;renderPlan();renderRight();renderMBar();focusM()}break;
     case 'mNext':safe(submitMeas);break;
     case 'mFlip':if(meas){meas.dir=-meas.dir;renderPlan();renderMBar();focusM()}break;
-    case 'mDone':meas=null;selWall=null;renderAll();break;
+    case 'mDone':finishMeasure();break;
     case 'dBack':drawPts.pop();hover=drawPts.length?drawPts[drawPts.length-1]:null;renderPlan();break;
     case 'pCancel':placing=null;ghost=null;renderMBar();renderPlan();break;
     case 'oBack':if(om&&om.k>0){om.k--;renderMBar();focusO()}break;
@@ -1522,9 +1807,29 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     case 'tpBtn':showTP=!showTP;$('#snapPop').hidden=true;applyTP();break;
     case 'wipeAll':wipeAsk=true;renderSide();break;
     case 'wipeNo':wipeAsk=false;renderSide();break;
-    case 'wipeYes':{wipeAsk=false;const a={id:uid(),name:'Квартира 1',h:270};S.apts=[a];S.rooms=[];S.curApt=a.id;S.cur=null;S.curFloor=1;
+    case 'wipeYes':{wipeAsk=false;const ob={id:uid(),name:'Объект 1',addr:'',client:''};const a={id:uid(),name:'Квартира 1',h:270,objId:ob.id};S.objs=[ob];S.curObj=ob.id;S.apts=[a];S.rooms=[];S.curApt=a.id;S.cur=null;S.curFloor=1;
       meas=null;om=null;tm=null;wm=null;placing=null;selWall=selV=null;mode='select';drawPts=[];commit();fit();renderPlan();toast('Всё удалено');break}
-    case 'mNextRoom':if(meas&&meas.chain&&meas.chain.length){const ch=meas.chain.slice();const id=ch.shift();pickRoom(id);startMeasure(0);if(meas)meas.chain=ch}break;
+    case 'mNextRoom':nextRoomInChain();break;
+    case 'undLoad':$('#dxfFile').click();break;
+    case 'undTog':{const u=U();if(!u){$('#dxfFile').click();break}u.show=!u.show;u.dim=!!meas&&u.show;saveUnder();renderPlan();toast(u.show?'Чертёж показан':'Чертёж скрыт');break}
+    case 'undShow':{const u=U();if(u){u.show=!u.show;u.dim=false;saveUnder();renderAll()}break}
+    case 'undDel':{if(U()){delete UND[ukey()];saveUnder();renderAll();toast('Чертёж удалён с этого этажа')}break}
+    case 'diagTool':startDiag();break;
+    case 'newObj':{const ob={id:uid(),name:'Объект '+(S.objs.length+1),addr:'',client:''};const a={id:uid(),name:'Квартира 1',h:270,objId:ob.id};S.objs.push(ob);S.apts.push(a);S.curObj=ob.id;S.curApt=a.id;S.cur=null;S.curFloor=1;selWall=selV=null;commit();fit();renderAll();toast('Новый объект создан');break}
+    case 'delObj':{if(S.objs.length<2)break;const id=S.curObj,ids=new Set(S.apts.filter(a=>a.objId===id).map(a=>a.id));S.objs=S.objs.filter(o=>o.id!==id);S.apts=S.apts.filter(a=>!ids.has(a.id));S.rooms=S.rooms.filter(x=>!ids.has(x.aptId));S.curObj=S.objs[0].id;S.curApt=objApts()[0].id;S.cur=null;S.curFloor=1;commit();fit();renderAll();break}
+    case 'walkBtn':startWalk();break;
+    case 'kNext':submitWalk();break;
+    case 'kCancel':wk=null;renderAll();break;
+    case 'kBack':walkBack();break;
+    case 'kDefH':if(wk)walkSetH(curApt().h);break;
+    case 'kHere':if(wk){const q=placeBeside([{x:0,y:0},{x:100,y:0},{x:100,y:100}])[0];walkStart(q);view.x=q.x+150;view.y=q.y+150;renderPlan()}break;
+    case 'kFree':{const h=wk&&wk.h;wk=null;startDraw('new');pendingH=h;break}
+    case 'kClose':if(wk)walkFinish(false);break;
+    case 'kAngBtn':if(wk){wk.angAsk=!wk.angAsk;renderMBar()}break;
+    case 'mDiag':startDiag();break;
+    case 'mTpl':if(r)saveTpl(r);break;
+    case 'gNext':submitDiag();break;
+    case 'gCancel':dg=null;renderAll();break;
     case 'flMeasAll':{const ids=aptRooms().map(x=>x.id);if(!ids.length)break;const id=ids.shift();pickRoom(id);startMeasure(0);if(meas)meas.chain=ids;break}
     case 'flNew':{const fs=floorsOf(S.curApt);S.curFloor=Math.max(...fs)+1;S.cur=null;selWall=selV=null;wm=null;commit();fit();renderPlan();break}
     case 'flUp':S.curFloor=(S.curFloor||1)+1;S.cur=null;selWall=selV=null;wm=null;meas=null;persist();renderAll();break;
@@ -1549,7 +1854,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
       const el=document.querySelector('#right [data-adf="name"]');if(el&&!el.value)el.focus();break}
     case 'wClose':wm=null;selWall=null;renderMBar();renderPlan();renderRight();break;
     case 'wBackMenu':if(wm){wm.op=null;renderMBar();renderPlan()}break;
-    case 'wMeas':if(wm){const i=wm.i;wm=null;startMeasure(i,true)}break;
+    case 'wMeas':if(wm){const i=wm.i;wm=null;startMeasure(i)}break;
+    case 'wMeasAll':if(wm&&r){const i=wm.i;wm=null;const ids=aptRooms().map(x=>x.id).filter(x=>x!==r.id);startMeasure(i);if(meas)meas.chain=ids}break;
     case 'dClose':if(drawPts.length>=3)finishDraw();break;
     case 'dAdd':{const x=$('#dLen');if(x&&applyDyn(x.value))renderMBar();break}
     case 'snapBtn':{const b=$('#snapPop');b.hidden=!b.hidden;if(!b.hidden){b.style.top=($('#tools').offsetHeight+14)+'px';renderSnapPop()}break}
@@ -1562,17 +1868,25 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   }});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,r=cur();
   if(t.id==='snapAng'){S.snapAng=t.checked;persist();if(mode==='draw'){hover=null;renderPlan()}return}
-  if(t.id==='grid5'){S.grid5=t.checked;persist();return}
+  
   if(t.id==='osOn'){S.osnapOn=t.checked;persist();renderSnapPop();return}
   if(t.id==='osStep'){OS().step=+t.value;persist();return}
   if(d.os){OS()[d.os]=t.checked;persist();return}
   if(t.id==='floorSel'||t.id==='floorSel2'){S.curFloor=+t.value;S.cur=null;selWall=selV=null;wm=null;meas=null;persist();renderAll();if(page==='plan'){fit();renderPlan()}return}
+  if(t.id==='dxfFile'){const fl=t.files&&t.files[0];t.value='';if(fl)importDXF(fl).catch(err=>toast('Не удалось прочитать DXF: '+(err&&err.message||err),true));return}
+  if(d.ulay!=null){const u=U();if(u&&u.L[d.ulay]){u.L[d.ulay].on=t.checked;u._d=null;u._f=null;u._fh=null;saveUnder();renderPlan()}return}
+  if(t.id==='luSel'){S.lu=t.value;persist();return}
+  if(t.id==='beepChk'){S.beep=t.checked;persist();if(t.checked)beep();return}
+  if(t.id==='kbChk'){S.kb=t.checked;persist();kbApply();return}
+  if(t.id==='objSel'){S.curObj=t.value;S.curApt=objApts()[0].id;S.cur=null;S.curFloor=1;selWall=selV=null;persist();fit();renderAll();return}
   if(t.id==='aptSel'||t.id==='aptSel2'){S.curApt=t.value;S.cur=null;selWall=selV=null;persist();renderAll();return}
   if(t.id==='naName'||t.id==='naH')return;
   if(d.ex){S[d.ex]=t.value.trim();commit();return}
   if(d.af){const a=curApt();if(d.af==='name')a.name=t.value.trim()||a.name;else{const v=num(t.value);if(v>0)a.h=v*100}commit();return}
   if(!r)return;
   if(d.rf){if(d.rf==='name')r.name=t.value.trim()||'Комната';else r.closeMeas=t.value.trim();commit();return}
+  if(d.of2){curObj()[d.of2]=t.value.trim();commit();return}
+  if(d.rh){const v=num(t.value);r.h=v>0?r1(v*100):null;commit();return}
   if(d.len!=null){const v=num(t.value);if(v>0)measureWall(r,+d.len,v*100);commit();return}
   if(d.ang!=null){const v=num(t.value);if(v>0&&v<360)setAng(r,+d.ang,v);commit();return}
   if(d.wh!=null){const s=t.value.trim();if(!s)r.wh[+d.wh]=null;else{const v=num(s);if(v>0)r.wh[+d.wh]=v*100}commit();return}
@@ -1595,13 +1909,13 @@ let toastT=0;function toast(msg,bad){const el=$('#toast');if(!el)return;el.textC
 function safe(f){try{f()}catch(err){toast('Ошибка: '+(err&&err.message||err),true)}}
 window.addEventListener('error',e=>toast('Ошибка: '+(e.message||'неизвестная'),true));
 /* watcher: if a measured value sits unchanged in the field for 1.3 s, it is saved — works whatever the keyboard or laser app does */
-setInterval(()=>{['mIn','oIn','tIn'].forEach(id=>{const t=document.getElementById(id);if(!t)return;
+setInterval(()=>{['mIn','oIn','tIn','kIn','gIn'].forEach(id=>{const t=document.getElementById(id);if(!t)return;
   if(id==='tIn'&&tm&&TSTEPS[tm.kind][tm.k][0]==='qty')return;const v=t.value;
   if(v!==t._pv){t._pv=v;t._pvAt=performance.now();return}
   if(!t._sent&&v!==t.defaultValue&&parseLaser(v)>0&&performance.now()-t._pvAt>completeDelay(v)+150){t._sent=true;safe(SUBMIT_BY_INPUT[id])}})},120);
-const SUBMIT_BY_INPUT={mIn:()=>submitMeas(),oIn:()=>submitO(),tIn:()=>submitT()};
+const SUBMIT_BY_INPUT={mIn:()=>submitMeas(),oIn:()=>submitO(),tIn:()=>submitT(),kIn:()=>submitWalk(),gIn:()=>submitDiag()};
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#mbar button');if(!b)return;barDownAt=performance.now();
-  const f={mNext:submitMeas,oNext:submitO,tNext:submitT}[b.id];if(f){e.preventDefault();skipClickUntil=performance.now()+700;safe(f)}},true);
+  const f={mNext:submitMeas,oNext:submitO,tNext:submitT,kNext:submitWalk,gNext:submitDiag}[b.id];if(f){e.preventDefault();skipClickUntil=performance.now()+700;safe(f)}},true);
 document.addEventListener('focusout',e=>{const t=e.target,f=SUBMIT_BY_INPUT[t&&t.id];if(!f)return;
   setTimeout(()=>{if(!t.isConnected||performance.now()-barDownAt<600)return;if(t.value!==t.defaultValue&&parseLaser(t.value)>0)safe(f)},150)},true);
 /* laser as a keyboard: a value typed in a fast burst (or pasted at once) is saved right away;
@@ -1619,13 +1933,46 @@ function autoDelay(e){const t=e.target,now=performance.now();t._ts=(t._ts||[]).f
   return completeDelay(t.value)}
 /* Russian layout: the «.» and «,» keys give «ю» and «б» — turn them into a decimal comma in number fields */
 document.addEventListener('input',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;
-  const nm=t.getAttribute('inputmode');if(!(nm==='decimal'||nm==='numeric'||['mIn','oIn','tIn','dLen'].includes(t.id)))return;
+  const nm=t.dataset.im||t.getAttribute('inputmode');if(!(nm==='decimal'||nm==='numeric'||['mIn','oIn','tIn','dLen','kIn','gIn','kAng'].includes(t.id)))return;
   if(/[юЮбБ]/.test(t.value)){const p=t.selectionStart;t.value=t.value.replace(/[юЮбБ]/g,',');try{t.setSelectionRange(p,p)}catch(err){}}},true);
 /* tool panel closes after a tool is chosen; it stays open for undo/redo, floors and snaps */
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#toolPanel button');if(!b)return;
   if(['undoTool','redoTool','flUp','flDown','snapBtn'].includes(b.id))return;showTP=false;applyTP()});
 document.addEventListener('toggle',e=>{const m=e.target.dataset&&e.target.dataset.more;if(m==='stats')moreStats=e.target.open;if(m==='help')moreHelp=e.target.open},true);
 
+/* ---------- own on-screen keyboard: digits with a comma, Russian / Latin letters ---------- */
+const KB={el:null,inp:null,mode:'num',lat:false,shift:false,hideT:0};
+const kbEligible=t=>t instanceof HTMLInputElement&&!['checkbox','radio','file','range','color','button','submit','date'].includes(t.type)&&!t.readOnly&&!t.disabled;
+function kbApply(){const on=S.kb!==false;document.querySelectorAll('input').forEach(t=>{if(!kbEligible(t))return;
+  if(on){if(t.dataset.im==null){t.dataset.im=t.getAttribute('inputmode')||'';t.setAttribute('inputmode','none')}}
+  else if(t.dataset.im!=null){if(t.dataset.im)t.setAttribute('inputmode',t.dataset.im);else t.removeAttribute('inputmode');delete t.dataset.im}});if(!on)kbHide()}
+new MutationObserver(()=>{if(S.kb!==false)kbApply()}).observe(document.body,{childList:true,subtree:true});
+const KBL={ru:['йцукенгшщзх','фывапролджэ','ячсмитьбю'],en:['qwertyuiop','asdfghjkl','zxcvbnm']};
+function kbRender(){const k=KB.el;if(!k)return;const b=(ch,cls,lab)=>`<button type="button" data-k="${esc(ch)}"${cls?` class="${cls}"`:''}>${lab||esc(ch)}</button>`;
+  if(KB.mode==='num'){k.className='num';k.innerHTML=`<div class="kr">${b('1')}${b('2')}${b('3')}${b('BS','k2','⌫')}</div><div class="kr">${b('4')}${b('5')}${b('6')}${b(',','','<b>,</b>')}</div><div class="kr">${b('7')}${b('8')}${b('9')}${b('0')}</div><div class="kr">${b('ABC','k2','АБВ')}${b('SYS','k2','⌨')}${b('HIDE','k2','▾')}${b('OK','ok','OK')}</div>`}
+  else{k.className='txt';const L=KBL[KB.lat?'en':'ru'],cs=s=>KB.shift?s.toUpperCase():s;
+    k.innerHTML=L.map((row,i)=>`<div class="kr">${i===2?b('SH','k2'+(KB.shift?' on':''),'⇧'):''}${[...row].map(c=>b(cs(c))).join('')}${i===2?b('BS','k2','⌫'):''}</div>`).join('')+
+    `<div class="kr">${b('123','k2','123')}${b('LANG','k2',KB.lat?'РУС':'LAT')}${b(' ','','пробел').replace('<button','<button style="flex:4 1 0"')}${b('-','','-')}${b(',',''  ,',')}${b('OK','ok','OK')}</div>`}
+  requestAnimationFrame(()=>{document.body.style.setProperty('--kbh',(k.offsetHeight||0)+'px')})}
+function kbShow(t){if(S.kb===false||t.dataset.sys)return;clearTimeout(KB.hideT);if(!KB.el){KB.el=document.createElement('div');KB.el.id='kb';document.body.appendChild(KB.el)}
+  const im=t.dataset.im||'';KB.inp=t;KB.mode=(im==='decimal'||im==='numeric'||t.type==='number')?'num':'txt';KB.shift=KB.mode==='txt'&&!t.value;KB.el.hidden=false;document.body.classList.add('kbOn');kbRender();
+  setTimeout(()=>{try{const r=t.getBoundingClientRect(),kh=KB.el.offsetHeight;if(r.bottom>innerHeight-kh-8)t.scrollIntoView({block:'center'})}catch(e){}},50)}
+function kbPrep(t){if(S.kb!==false&&kbEligible(t)&&t.dataset.im==null){t.dataset.im=t.getAttribute('inputmode')||'';t.setAttribute('inputmode','none')}}
+function kbHide(){if(KB.el)KB.el.hidden=true;document.body.classList.remove('kbOn');document.body.style.setProperty('--kbh','0px');KB.inp=null}
+function kbIns(t,s){const a=t.selectionStart??t.value.length,z=t.selectionEnd??a;try{t.setRangeText(s,a,z,'end')}catch(e){t.value+=s}t.dispatchEvent(new InputEvent('input',{bubbles:true,data:s,inputType:'insertText'}))}
+document.addEventListener('focusin',e=>{const t=e.target;if(!kbEligible(t))return;kbPrep(t);if(t.dataset.im!=null)kbShow(t)});
+document.addEventListener('focusout',e=>{const t=e.target;if(KB.sysT)return;if(t&&t.dataset&&t.dataset.sys){delete t.dataset.sys;t.setAttribute('inputmode','none')}
+  KB.hideT=setTimeout(()=>{const a=document.activeElement;if(!(a&&kbEligible(a)&&a.dataset.im!=null))kbHide()},120)});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#kb button');if(!b)return;e.preventDefault();const t=KB.inp;
+  if(!t||!t.isConnected){kbHide();return}const k=b.dataset.k;if(document.activeElement!==t)t.focus({preventScroll:true});
+  if(k==='BS'){const a=t.selectionStart??t.value.length,z=t.selectionEnd??a;if(a===z&&a>0)t.setRangeText('',a-1,a,'end');else t.setRangeText('',a,z,'end');t.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));return}
+  if(k==='OK'){const ev=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});t.dispatchEvent(ev);if(!ev.defaultPrevented)t.blur();return}
+  if(k==='HIDE'){t.blur();kbHide();return}
+  if(k==='ABC'){KB.mode='txt';kbRender();return}if(k==='123'){KB.mode='num';kbRender();return}
+  if(k==='LANG'){KB.lat=!KB.lat;kbRender();return}if(k==='SH'){KB.shift=!KB.shift;kbRender();return}
+  if(k==='SYS'){t.dataset.sys='1';t.setAttribute('inputmode',t.dataset.im||'decimal');kbHide();KB.sysT=true;t.blur();setTimeout(()=>{t.focus();KB.sysT=false},80);return}
+  kbIns(t,k);if(KB.shift&&KB.mode==='txt'){KB.shift=false;kbRender()}},true);
+kbApply();
 renderAll();requestAnimationFrame(()=>{fit();renderPlan()});persist();
 })();
 </script>
