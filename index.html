@@ -453,7 +453,7 @@ let S=load()||initState();
 let view={x:400,y:180,k:1.2},W=800,H=600;
 let mode='select',drawTarget='new',selWall=null,selV=null,drawPts=[],hover=null,tab='walls',page='plan';
 let moreStats=false,moreHelp=false,showHint=false,openL=false,openR=false,showNewApt=false,is3d=false;
-let pendingH=null,dg=null,wk=null,wipeAsk=false,meas=null,mT=0,wm=null,placing=null,om=null,ghost=null,tm=null;
+let scAsk=false,pendingH=null,dg=null,wk=null,wipeAsk=false,meas=null,mT=0,wm=null,placing=null,om=null,ghost=null,tm=null;
 let undoStack=[],redoStack=[],lastSnap=JSON.stringify(S);
 function commit(){const now=JSON.stringify(S);if(now!==lastSnap){undoStack.push(lastSnap);if(undoStack.length>60)undoStack.shift();lastSnap=now;redoStack.length=0}persist();renderAll()}
 function restore(snap){S=JSON.parse(snap);lastSnap=JSON.stringify(S);selWall=selV=null;wm=null;om=null;tm=null;placing=null;ghost=null;persist();renderAll()}
@@ -614,7 +614,7 @@ const svg=$('#plan');
 const toS=p=>({x:(p.x-view.x)*view.k+W/2,y:(p.y-view.y)*view.k+H/2});
 const toW=(x,y)=>({x:(x-W/2)/view.k+view.x,y:(y-H/2)/view.k+view.y});
 function bbox(rs){let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;rs.forEach(r=>r.pts.forEach(p=>{x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}));return{x0,y0,x1,y1}}
-function fit(){W=svg.clientWidth||800;H=svg.clientHeight||600;const VR=visRooms().length?visRooms():S.rooms.filter(r=>flr(r)===((S.curFloor??1))-1&&inObj(r));if(!VR.length){view={x:200,y:150,k:1.2};return}
+function fit(){W=svg.clientWidth||800;H=svg.clientHeight||600;const VR=visRooms().length?visRooms():S.rooms.filter(r=>flr(r)===((S.curFloor??1))-1&&inObj(r));if(!VR.length){const u=typeof U==='function'&&U();if(u&&u.w>0){view={x:u.w/2,y:u.h/2,k:Math.max(.03,Math.min(20,Math.min(W/u.w,H/(u.h||1))*0.9))};return}view={x:200,y:150,k:1.2};return}
   const b=bbox(VR);const padT=($('#tools').offsetHeight||50)+40;
   view.x=(b.x0+b.x1)/2;view.k=Math.max(.05,Math.min(4,(W-120)/Math.max(50,b.x1-b.x0),(H-padT-70)/Math.max(50,b.y1-b.y0)));
   view.y=(b.y0+b.y1)/2-(padT-40)/2/view.k}
@@ -820,6 +820,7 @@ document.addEventListener('keydown',e=>{
   if(e.target.id==='oIn'&&e.key==='Enter'){e.preventDefault();submitO();return}
   if(e.key==='Escape'&&(placing||om)){if(om){const r0=cur(),o=r0&&r0.openings.find(x=>x.id===om.id);om=null;if(o)wm={i:o.wall,op:o.id}}placing=null;ghost=null;renderMBar();renderPlan();return}
   if(e.target.id==='mIn'&&e.key==='Enter'){e.preventDefault();submitMeas();return}
+  if(e.target.id==='sIn'&&e.key==='Enter'){e.preventDefault();$('#sOk').click();return}
   if(e.target.id==='kIn'&&e.key==='Enter'){e.preventDefault();submitWalk();return}
   if(e.target.id==='gIn'&&e.key==='Enter'){e.preventDefault();submitDiag();return}
   if(e.key==='Escape'&&(wk||dg)){wk=null;dg=null;renderAll();return}
@@ -872,6 +873,10 @@ function renderWallBar(b,r,prevK){const n=r.pts.length,i=wm.i;if(i>=n){wm=null;b
   <div class="row" style="flex-wrap:wrap"><button class="btn tape" data-wadd="window">+ Окно</button><button class="btn tape" data-wadd="door">+ Дверь</button><button class="btn" data-wadd="arch">+ Проём</button><button class="btn" id="wMeas">Перемерить ↺</button><button class="btn" id="wMeasAll">Перемерить квартиру</button><span class="hspace"></span><button class="btn ghost" id="wClose">Закрыть</button></div>
   ${ops.length?`<div class="row" style="flex-wrap:wrap;margin-top:8px">${ops.map(x=>`<span class="opchip"><button class="btn" data-wop="${x.id}">${OPT[x.type]} ${fm(x.w)}×${fm(x.h)}${+x.slope?', откос':''}</button><button class="btn icon del" data-delop2="${x.id}" title="Удалить" aria-label="Удалить ${PL[x.type]}">×</button></span>`).join('')}</div>`:''}`}
 function renderMBar(){const b=$('#mbar');if(!b)return;const prevK=b.dataset.k;b.dataset.k='';
+  if(scAsk&&page==='plan'&&U()){const u=U();b.hidden=false;b.innerHTML=`<div class="mb-h"><span class="mb-t">Проверьте масштаб чертежа</span><span class="mb-s">${esc(u.name)}</span></div>
+    <div class="mb-s" style="margin:0 0 8px">Сейчас ширина чертежа <b>${fm(u.w)} м</b>, высота ${fm(u.h)} м. Если здание на самом деле другого размера, впишите его настоящую ширину.</div>
+    <div class="row"><input id="sIn" class="f mbig" inputmode="decimal" autocomplete="off" value="" placeholder="${fm(u.w)}" aria-label="Настоящая ширина, м"><button class="btn tape" id="sOk">Применить</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="sKeep">Размер верный</button></div>`;return}
   if(wk&&page==='plan'){renderWalkBar(b);return}
   if(dg&&page==='plan'){renderDiagBar(b);return}
   if(page==='plan'&&mode==='draw'){b.hidden=false;const k=drawPts.length;
@@ -1031,10 +1036,20 @@ async function importDXF(file){if(/\.dwg$/i.test(file.name)){toast('DWG откр
   const r=v=>Math.round(v*10)/10,L={};for(const n in G.segs){const s=G.segs[n],o=new Array(s.length);for(let i=0;i<s.length;i+=2){o[i]=r((s[i]-mnx)*k);o[i+1]=r((mxy-s[i+1])*k)}L[n]={s:o,on:true}}
   const T=G.texts.slice(0,2000).map(([x,y,h,s])=>[r((x-mnx)*k),r((mxy-y)*k),r(h*k),s]);
   const PG=[];G.polys.forEach(([ly,q])=>{const o=[];let a=0;for(let i=0;i<q.length;i+=2){o.push(r((q[i]-mnx)*k),r((mxy-q[i+1])*k))}for(let i=0;i<o.length;i+=2){const j=(i+2)%o.length;a+=o[i]*o[j+1]-o[j]*o[i+1]}a=Math.abs(a)/2e4;if(a>=1&&a<=300)PG.push([ly,o])});
+  loopsFromLines(L,PG,Math.max(0.3,Math.max(mxx-mnx,mxy-mny)*k*0.0004));
   const fl=S.curFloor??1,mm=file.name.match(/(\d+)\s*[-–]\s*(\d+)\s*эт/i),upTo=mm&&+mm[1]===fl?+mm[2]:fl;
   UND[ukey()]={key:ukey(),name:file.name,L,t:T,PG,show:true,dim:false,upTo,w:r((mxx-mnx)*k),h:r((mxy-mny)*k)};saveUnder();
   view.x=(mxx-mnx)*k/2;view.y=(mxy-mny)*k/2;view.k=Math.max(.03,Math.min(20,Math.min(W/((mxx-mnx)*k||1),H/((mxy-mny)*k||1))*0.9));
-  renderAll();toast('Чертёж загружен: '+fmt((mxx-mnx)*k/100,1)+' × '+fmt((mxy-mny)*k/100,1)+' м. Нажмите внутри комнаты на чертеже — и мерьте. Если масштаб чертежа другой, он сам поправится по первой стене')}
+  scAsk=true;renderAll();toast('Чертёж загружен: '+fmt((mxx-mnx)*k/100,1)+' × '+fmt((mxy-mny)*k/100,1)+' м. Нажмите внутри комнаты на чертеже — и мерьте. Если масштаб чертежа другой, он сам поправится по первой стене')}
+/* rooms drawn as separate lines (no polylines): chain lines that meet end to end into closed outlines */
+function loopsFromLines(L,PG,tol){for(const n in L){if(SOFTL.test(n))continue;const s=L[n].s;if(s.length>4*60000)continue;
+    const key=(x,y)=>Math.round(x/tol)+'_'+Math.round(y/tol),adj=new Map(),add=(k,i)=>{let a=adj.get(k);if(!a)adj.set(k,a=[]);a.push(i)};
+    const E=[];for(let i=0;i<s.length;i+=4){const a=key(s[i],s[i+1]),b=key(s[i+2],s[i+3]);if(a===b)continue;E.push([a,b,s[i],s[i+1],s[i+2],s[i+3]]);add(a,E.length-1);add(b,E.length-1)}
+    const used=new Uint8Array(E.length);
+    for(let e0=0;e0<E.length;e0++){if(used[e0])continue;const pts=[];let e=e0,from=E[e0][0],ok=false;
+      for(let g=0;g<5000;g++){used[e]=1;const ed=E[e],fwd=ed[0]===from;pts.push(fwd?{x:ed[2],y:ed[3]}:{x:ed[4],y:ed[5]});const to=fwd?ed[1]:ed[0];
+        if(to===E[e0][0]&&g>1){ok=true;break}const nx=(adj.get(to)||[]).filter(j=>j!==e);if(nx.length!==1||used[nx[0]])break;from=to;e=nx[0]}
+      if(!ok||pts.length<3)continue;const o=[];pts.forEach(p=>o.push(p.x,p.y));let a=0;for(let i=0;i<o.length;i+=2){const j=(i+2)%o.length;a+=o[i]*o[j+1]-o[j]*o[i+1]}a=Math.abs(a)/2e4;if(a>=0.05&&a<=300&&PG.length<20000)PG.push([n,o])}}}
 /* --- tap inside a room on the plan: find its contour --- */
 /* the drawing turned out to be in another scale (first wall measured from it differs a lot): scale the plan and its untouched rooms */
 function rescalePlan(f){const u=U();if(!u)return;for(const n in u.L){const s=u.L[n].s;for(let i=0;i<s.length;i++)s[i]=r1(s[i]*f)}(u.t||[]).forEach(t=>{t[0]=r1(t[0]*f);t[1]=r1(t[1]*f);t[2]=r1(t[2]*f)});
@@ -1042,7 +1057,7 @@ function rescalePlan(f){const u=U();if(!u)return;for(const n in u.L){const s=u.L
   visRooms().forEach(r=>{if(!r.plan||(r.mw&&r.mw.some(Boolean)))return;r.pts=r.pts.map(p=>({x:r1(p.x*f),y:r1(p.y*f)}));r.plan=r.pts.map(p=>({...p}));const n=r.pts.length;r.md=r.pts.map((a,k)=>uv(a,r.pts[(k+1)%n]))});
   view.x*=f;view.y*=f;view.k/=f;toast('Чертёж был в другом масштабе — увеличен ×'+fmt(f,2)+' по первой стене')}
 /* room outlines already in the drawing (closed polylines, hatches, room fills): smallest one under the finger */
-function polyRoomAt(u,w){let best=null,ba=1e18;(u.PG||[]).forEach(([ly,o])=>{if(SOFTL.test(ly)&&!/помещ|room|площ/i.test(ly))return;const P=[];for(let i=0;i<o.length;i+=2)P.push({x:o[i],y:o[i+1]});if(!pip(w,P))return;const a=Math.abs(sArea(P));if(a>=2e4&&a<ba){ba=a;best=P}});
+function polyRoomAt(u,w){let best=null,ba=1e18;(u.PG||[]).forEach(([ly,o])=>{if(SOFTL.test(ly)&&!/помещ|room|площ/i.test(ly))return;const P=[];for(let i=0;i<o.length;i+=2)P.push({x:o[i],y:o[i+1]});if(!pip(w,P))return;const a=Math.abs(sArea(P));if(a>=500&&a<ba){ba=a;best=P}});
   if(!best)return null;let P=cleanPoly(best.map(p=>({x:p.x,y:p.y})));return P.length>=3?P.map(p=>({x:r1(p.x),y:r1(p.y)})):null}
 function planRoomAt(w,quiet){const u=U();if(!u||!u.show)return false;if(visRooms().some(r=>pip(w,r.pts)))return false;
   if(!quiet){const nb=underNear(w,16/view.k);if(nb.P.length)return false}   /* tapped right at a corner: start a point there */
@@ -1302,6 +1317,8 @@ function renderSide(){const r=cur(),a=curApt(),rs=aptRooms();
   <p class="note" style="margin-top:0">Плинтус: ${fmt(stats(r).plinth)} м, в дверях и проёмах не ставится.</p>`:''}
   <h2>Итоги по комнате</h2><div id="sideStats">${statsHTML(stats(r))}</div>`;
   {const u=U();h+=`<h2>Чертёж AutoCAD (DXF)</h2>${u?`<p class="note" style="margin-top:0">${esc(u.name)} · ${fmt((u.w||0)/100,1)} × ${fmt((u.h||0)/100,1)} м</p>
+    <div class="fld"><span>Ширина чертежа, м</span><input class="f n" inputmode="decimal" data-uw="1" value="${fm(u.w||0)}" style="width:80px"></div>
+    <p class="note" style="margin-top:0">Если чертёж в другом масштабе, впишите настоящую ширину здания (например, 27,6) — план растянется. Или просто мерьте: масштаб поправится по первой стене.</p>
     <div class="fld"><span>Этот план и на этажах до</span><input class="f n" inputmode="numeric" data-uup="1" value="${u.upTo??''}" style="width:70px"></div>
     <div class="row"><button class="btn" id="undShow">${u.show?'Скрыть':'Показать'}</button><button class="btn" id="undLoad">Заменить</button><button class="btn ghost" id="undDel">Удалить</button></div>
     <details class="more"><summary>Слои чертежа</summary>${Object.keys(u.L).map(n=>`<label class="chk"><input type="checkbox" data-ulay="${esc(n)}"${u.L[n].on!==false?' checked':''}> ${esc(n)} <small style="color:var(--muted)">${u.L[n].s.length/4}</small></label>`).join('')}<p class="note">Выключите мебель, штриховки и размеры — так комната по нажатию находится точнее.</p></details>`
@@ -1843,6 +1860,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
       meas=null;om=null;tm=null;wm=null;placing=null;selWall=selV=null;mode='select';drawPts=[];commit();fit();renderPlan();toast('Всё удалено');break}
     case 'mNextRoom':nextRoomInChain();break;
     case 'undLoad':$('#dxfFile').click();break;
+    case 'sOk':{const u=U(),v=num(($('#sIn')||{}).value);if(u&&v>0&&u.w>0){rescalePlan(v*100/u.w)}scAsk=false;renderAll();break}
+    case 'sKeep':scAsk=false;renderMBar();break;
     case 'undTog':{const u=U();if(!u){$('#dxfFile').click();break}u.show=!u.show;u.dim=!!meas&&u.show;saveUnder();renderPlan();toast(u.show?'Чертёж показан':'Чертёж скрыт');break}
     case 'undShow':{const u=U();if(u){u.show=!u.show;u.dim=false;saveUnder();renderAll()}break}
     case 'undDel':{if(U()){delete UND[U().key||ukey()];saveUnder();renderAll();toast('Чертёж удалён с этого этажа')}break}
@@ -1906,6 +1925,7 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset,r=cur();
   if(d.os){OS()[d.os]=t.checked;persist();return}
   if(t.id==='floorSel'||t.id==='floorSel2'){S.curFloor=+t.value;S.cur=null;selWall=selV=null;wm=null;meas=null;persist();renderAll();if(page==='plan'){fit();renderPlan()}return}
   if(t.id==='dxfFile'){const fl=t.files&&t.files[0];t.value='';if(fl)importDXF(fl).catch(err=>toast('Не удалось прочитать DXF: '+(err&&err.message||err),true));return}
+  if(d.uw){const u=U(),v=num(t.value);if(u&&v>0&&u.w>0){rescalePlan(v*100/u.w);renderAll()}return}
   if(d.uup){const u=U();if(u){const v=parseInt(t.value,10);u.upTo=isNaN(v)?null:v;saveUnder();renderPlan()}return}
   if(d.ulay!=null){const u=U();if(u&&u.L[d.ulay]){u.L[d.ulay].on=t.checked;u._d=null;u._f=null;u._fh=null;saveUnder();renderPlan()}return}
   if(t.id==='strictChk'){S.strict=t.checked;persist();renderPlan();renderMBar();toast(t.checked?'Строго по форме: фигура не меняется, расхождения — разрывами':'Обычный режим: фигура подстраивается под замер');return}
