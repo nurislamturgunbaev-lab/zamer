@@ -455,7 +455,7 @@ let S=load()||initState();
 let view={x:400,y:180,k:1.2},W=800,H=600;
 let mode='select',drawTarget='new',selWall=null,selV=null,drawPts=[],hover=null,tab='walls',page='plan';
 let moreStats=false,moreHelp=false,showHint=false,openL=false,openR=false,showNewApt=false,is3d=false;
-let ac=null,selLn=null,scAsk=false,pendingH=null,dg=null,wk=null,wipeAsk=false,meas=null,mT=0,wm=null,placing=null,om=null,ghost=null,tm=null;
+let hAsk=false,ac=null,selLn=null,scAsk=false,pendingH=null,dg=null,wk=null,wipeAsk=false,meas=null,mT=0,wm=null,placing=null,om=null,ghost=null,tm=null;
 let undoStack=[],redoStack=[],lastSnap=JSON.stringify(S);
 function commit(){const now=JSON.stringify(S);if(now!==lastSnap){undoStack.push(lastSnap);if(undoStack.length>60)undoStack.shift();lastSnap=now;redoStack.length=0}persist();renderAll()}
 function restore(snap){S=JSON.parse(snap);lastSnap=JSON.stringify(S);selWall=selV=null;wm=null;om=null;tm=null;placing=null;ghost=null;persist();renderAll()}
@@ -826,6 +826,7 @@ document.addEventListener('keydown',e=>{
   if(e.target.id==='oIn'&&e.key==='Enter'){e.preventDefault();submitO();return}
   if(e.key==='Escape'&&(placing||om)){if(om){const r0=cur(),o=r0&&r0.openings.find(x=>x.id===om.id);om=null;if(o)wm={i:o.wall,op:o.id}}placing=null;ghost=null;renderMBar();renderPlan();return}
   if(e.target.id==='mIn'&&e.key==='Enter'){e.preventDefault();submitMeas();return}
+  if(e.target.id==='hIn'&&e.key==='Enter'){e.preventDefault();submitHAsk();return}
   if(e.target.id==='acIn'&&e.key==='Enter'){e.preventDefault();$('#acOk').click();return}
   if(e.target.id==='lnIn'&&e.key==='Enter'){e.preventDefault();$('#lnOk').click();return}
   if(e.target.id==='sIn'&&e.key==='Enter'){e.preventDefault();$('#sOk').click();return}
@@ -881,6 +882,10 @@ function renderWallBar(b,r,prevK){const n=r.pts.length,i=wm.i;if(i>=n){wm=null;b
   <div class="row" style="flex-wrap:wrap"><button class="btn tape" data-wadd="window">+ Окно</button><button class="btn tape" data-wadd="door">+ Дверь</button><button class="btn" data-wadd="arch">+ Проём</button><button class="btn" id="wCorner">+ Угол</button><button class="btn" id="wMeas">Перемерить ↺</button><button class="btn" id="wMeasAll">Перемерить квартиру</button><span class="hspace"></span><button class="btn ghost" id="wClose">Закрыть</button></div>
   ${ops.length?`<div class="row" style="flex-wrap:wrap;margin-top:8px">${ops.map(x=>`<span class="opchip"><button class="btn" data-wop="${x.id}">${OPT[x.type]} ${fm(x.w)}×${fm(x.h)}${+x.slope?', откос':''}</button><button class="btn icon del" data-delop2="${x.id}" title="Удалить" aria-label="Удалить ${PL[x.type]}">×</button></span>`).join('')}</div>`:''}`}
 function renderMBar(){const b=$('#mbar');if(!b)return;const prevK=b.dataset.k;b.dataset.k='';
+  if(hAsk&&page==='plan'){const a=curApt();b.hidden=false;b.innerHTML=`<div class="mb-h"><span class="mb-t">Высота стен на этом листе</span><span class="mb-s">${esc(a.name)}, ${flName(S.curFloor??1)}</span></div>
+    <div class="row"><input id="hIn" class="f mbig" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="" placeholder="${fm(a.h)}" aria-label="Высота стен, м"><button class="btn tape" id="hOk">Записать</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="hDef">Как в квартире: ${fm(a.h)} м</button></div>
+    <div class="mb-s">Измерьте высоту лазером — запишется сама. Все комнаты этого листа возьмут её.</div>`;return}
   if(scAsk&&page==='plan'&&U()){const u=U();b.hidden=false;b.innerHTML=`<div class="mb-h"><span class="mb-t">Проверьте масштаб чертежа</span><span class="mb-s">${esc(u.name)}</span></div>
     <div class="mb-s" style="margin:0 0 8px">Сейчас ширина чертежа <b>${fm(u.w)} м</b>, высота ${fm(u.h)} м. Если здание на самом деле другого размера, впишите его настоящую ширину.</div>
     <div class="row"><input id="sIn" class="f mbig" inputmode="decimal" autocomplete="off" value="" placeholder="${fm(u.w)}" aria-label="Настоящая ширина, м"><button class="btn tape" id="sOk">Применить</button></div>
@@ -945,6 +950,7 @@ function lineFinish(){const a=wk.pts[0],b=wk.pts[wk.pts.length-1];if(dist(a,b)<1
 const visLines=()=>(S.lines||[]).filter(l=>(l.floor??1)===(S.curFloor??1)&&S.apts.some(a=>a.id===l.aptId&&a.objId===S.curObj));
 const fhKey=()=>S.curApt+'|'+(S.curFloor??1);
 const sheetH=()=>{const v=S.fh&&S.fh[fhKey()];return v>0?v:null};
+function submitHAsk(){const x=$('#hIn');if(!x||!hAsk)return;clearTimeout(mT);const v=parseLaser(x.value);if(!(v>0))return;S.fh=S.fh||{};S.fh[fhKey()]=r1(v*100);persist();hAsk=false;beep();renderMBar()}
 function walkSetH(v){wk.h=v;S.fh=S.fh||{};S.fh[fhKey()]=v;persist();wk.step='pt';beep();renderMBar()}
 function walkStart(q){wk.pts=[{x:r1(q.x),y:r1(q.y)}];wk.step='len';renderPlan();renderMBar();focusK()}
 function submitWalk(){const inp=$('#kIn');if(!inp||!wk)return;clearTimeout(mT);const v=parseLaser(inp.value);if(!(v>0))return;
@@ -1065,7 +1071,7 @@ async function importDXF(file){if(/\.dwg$/i.test(file.name)){toast('DWG откр
   const fl=S.curFloor??1,mm=file.name.match(/(\d+)\s*[-–]\s*(\d+)\s*эт/i),upTo=mm&&+mm[1]===fl?+mm[2]:fl;
   UND[ukey()]={key:ukey(),name:file.name,L,t:T,PG,show:true,dim:false,upTo,w:r((mxx-mnx)*k),h:r((mxy-mny)*k)};saveUnder();
   view.x=(mxx-mnx)*k/2;view.y=(mxy-mny)*k/2;view.k=Math.max(.03,Math.min(20,Math.min(W/((mxx-mnx)*k||1),H/((mxy-mny)*k||1))*0.9));
-  scAsk=true;renderAll();toast('Чертёж загружен: '+fmt((mxx-mnx)*k/100,1)+' × '+fmt((mxy-mny)*k/100,1)+' м. Нажмите внутри комнаты на чертеже — и мерьте. Если масштаб чертежа другой, он сам поправится по первой стене')}
+  scAsk=true;hAsk=!sheetH();renderAll();if(hAsk)setTimeout(()=>{const x=$('#hIn');if(x)x.focus({preventScroll:true})},60);toast('Чертёж загружен: '+fmt((mxx-mnx)*k/100,1)+' × '+fmt((mxy-mny)*k/100,1)+' м. Нажмите внутри комнаты на чертеже — и мерьте. Если масштаб чертежа другой, он сам поправится по первой стене')}
 /* rooms drawn as separate lines (no polylines): chain lines that meet end to end into closed outlines */
 function loopsFromLines(L,PG,tol){for(const n in L){if(SOFTL.test(n))continue;const s=L[n].s;if(s.length>4*60000)continue;
     const key=(x,y)=>Math.round(x/tol)+'_'+Math.round(y/tol),adj=new Map(),add=(k,i)=>{let a=adj.get(k);if(!a)adj.set(k,a=[]);a.push(i)};
@@ -1239,7 +1245,7 @@ function submitO(){const inp=$('#oIn'),r=cur();if(!inp||!om||!r)return;clearTime
   commit();renderMBar();renderPlan();focusO()}
 document.addEventListener('input',e=>{if(e.target.id!=='oIn')return;clearTimeout(mT);const t=e.target;livePreviewO(t.value);
   mT=setTimeout(()=>{if(om&&t.isConnected&&t.value!==t.defaultValue&&parseLaser(t.value)>0)submitO()},autoDelay(e))});
-document.addEventListener('input',e=>{if(e.target.id!=='kIn'&&e.target.id!=='gIn')return;clearTimeout(mT);const t=e.target,f=t.id==='kIn'?submitWalk:submitDiag;
+document.addEventListener('input',e=>{if(e.target.id!=='kIn'&&e.target.id!=='gIn'&&e.target.id!=='hIn')return;clearTimeout(mT);const t=e.target,f=t.id==='kIn'?submitWalk:t.id==='hIn'?submitHAsk:submitDiag;
   mT=setTimeout(()=>{if(t.isConnected&&t.value!==t.defaultValue&&parseLaser(t.value)>0)safe(f)},autoDelay(e))});
 document.addEventListener('input',e=>{if(e.target.id!=='mIn')return;clearTimeout(mT);const t=e.target;
   mT=setTimeout(()=>{if(meas&&t.isConnected&&t.value!==t.defaultValue&&parseLaser(t.value)>0)submitMeas()},autoDelay(e))});
@@ -1909,6 +1915,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     case 'kCancel':wk=null;renderAll();break;
     case 'kBack':walkBack();break;
     case 'kDefH':if(wk)walkSetH(curApt().h);break;
+    case 'hOk':submitHAsk();break;
+    case 'hDef':S.fh=S.fh||{};S.fh[fhKey()]=curApt().h;persist();hAsk=false;renderMBar();break;
     case 'kChH':if(wk){wk.step='h';renderMBar();focusK()}break;
     case 'kHere':if(wk){const q=placeBeside([{x:0,y:0},{x:100,y:0},{x:100,y:100}])[0];walkStart(q);view.x=q.x+150;view.y=q.y+150;renderPlan()}break;
     case 'kFree':{const h=wk&&wk.h;wk=null;startDraw('new');pendingH=h;break}
@@ -2000,13 +2008,13 @@ let toastT=0;function toast(msg,bad){const el=$('#toast');if(!el)return;el.textC
 function safe(f){try{f()}catch(err){toast('Ошибка: '+(err&&err.message||err),true)}}
 window.addEventListener('error',e=>toast('Ошибка: '+(e.message||'неизвестная'),true));
 /* watcher: if a measured value sits unchanged in the field for 1.3 s, it is saved — works whatever the keyboard or laser app does */
-setInterval(()=>{['mIn','oIn','tIn','kIn','gIn'].forEach(id=>{const t=document.getElementById(id);if(!t)return;
+setInterval(()=>{['mIn','oIn','tIn','kIn','gIn','hIn'].forEach(id=>{const t=document.getElementById(id);if(!t)return;
   if(id==='tIn'&&tm&&TSTEPS[tm.kind][tm.k][0]==='qty')return;const v=t.value;
   if(v!==t._pv){t._pv=v;t._pvAt=performance.now();return}
   if(!t._sent&&v!==t.defaultValue&&parseLaser(v)>0&&performance.now()-t._pvAt>completeDelay(v)+150){t._sent=true;safe(SUBMIT_BY_INPUT[id])}})},120);
-const SUBMIT_BY_INPUT={mIn:()=>submitMeas(),oIn:()=>submitO(),tIn:()=>submitT(),kIn:()=>submitWalk(),gIn:()=>submitDiag()};
+const SUBMIT_BY_INPUT={mIn:()=>submitMeas(),oIn:()=>submitO(),tIn:()=>submitT(),kIn:()=>submitWalk(),gIn:()=>submitDiag(),hIn:()=>submitHAsk()};
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#mbar button');if(!b)return;barDownAt=performance.now();
-  const f={mNext:submitMeas,oNext:submitO,tNext:submitT,kNext:submitWalk,gNext:submitDiag}[b.id];if(f){e.preventDefault();skipClickUntil=performance.now()+700;safe(f)}},true);
+  const f={mNext:submitMeas,oNext:submitO,tNext:submitT,kNext:submitWalk,gNext:submitDiag,hOk:submitHAsk}[b.id];if(f){e.preventDefault();skipClickUntil=performance.now()+700;safe(f)}},true);
 document.addEventListener('focusout',e=>{const t=e.target,f=SUBMIT_BY_INPUT[t&&t.id];if(!f)return;
   setTimeout(()=>{if(!t.isConnected||performance.now()-barDownAt<600)return;if(t.value!==t.defaultValue&&parseLaser(t.value)>0)safe(f)},150)},true);
 /* laser as a keyboard: a value typed in a fast burst (or pasted at once) is saved right away;
@@ -2024,7 +2032,7 @@ function autoDelay(e){const t=e.target,now=performance.now();t._ts=(t._ts||[]).f
   return completeDelay(t.value)}
 /* Russian layout: the «.» and «,» keys give «ю» and «б» — turn them into a decimal comma in number fields */
 document.addEventListener('input',e=>{const t=e.target;if(!(t instanceof HTMLInputElement))return;
-  const nm=t.dataset.im||t.getAttribute('inputmode');if(!(nm==='decimal'||nm==='numeric'||['mIn','oIn','tIn','dLen','kIn','gIn','kAng'].includes(t.id)))return;
+  const nm=t.dataset.im||t.getAttribute('inputmode');if(!(nm==='decimal'||nm==='numeric'||['mIn','oIn','tIn','dLen','kIn','gIn','kAng','hIn'].includes(t.id)))return;
   if(/[юЮбБ]/.test(t.value)){const p=t.selectionStart;t.value=t.value.replace(/[юЮбБ]/g,',');try{t.setSelectionRange(p,p)}catch(err){}}},true);
 /* tool panel closes after a tool is chosen; it stays open for undo/redo, floors and snaps */
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#toolPanel button');if(!b)return;
