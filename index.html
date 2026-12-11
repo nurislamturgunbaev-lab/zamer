@@ -419,7 +419,7 @@ const FIN0={lam:true,pl:true,put:true,pr:true,pnt:true,cp:true,pli:true};
 function curFloorSafe(){try{return S.curFloor??1}catch(e){return 1}}
 function newRoom(apt,name,pts){return{id:uid(),aptId:apt.id,floor:curFloorSafe(),name,pts,openings:[],fin:{...FIN0},closeMeas:'',wh:pts.map(()=>null),adj:[]}}
 function initState(){
-  const a={id:uid(),name:'Квартира 1',h:270};
+  const a={id:uid(),name:'Квартира 1',h:280};
   const r1=newRoom(a,'Гостиная',[{x:0,y:0},{x:452,y:0},{x:468,y:356},{x:0,y:372}]);
   r1.openings=[{id:uid(),wall:3,type:'door',w:80,h:200,sill:0,off:40},{id:uid(),wall:0,type:'window',w:150,h:150,sill:85,off:150}];
   const r2=newRoom(a,'Кухня',[{x:452,y:0},{x:772,y:0},{x:772,y:280},{x:464.6,y:280}]);r2.fin={tile:true,pr:true,pnt:true,cp:true,pli:true};
@@ -441,7 +441,7 @@ function migrate(s){
   s.apts.forEach(a=>{if(!a.objId||!s.objs.find(o=>o.id===a.objId))a.objId=s.objs[0].id});
   if(!s.objs.find(o=>o.id===s.curObj))s.curObj=(s.apts.find(a=>a.id===s.curApt)||s.apts[0]).objId;
   if(!s.apts.find(a=>a.id===s.curApt&&a.objId===s.curObj))s.curApt=(s.apts.find(a=>a.objId===s.curObj)||s.apts[0]).id;
-  if(s.curFloor==null)s.curFloor=1;
+  if(s.curFloor==null)s.curFloor=1;if(!s.h28){s.apts.forEach(a=>{if(a.h===270)a.h=280});s.h28=1}
   if(!s.mats)s.mats=defaultMaterials();
   if(!s.mats.some(m=>m.surf==='stair'))s.mats.push({id:'stair',name:'Ступень (кафель)',surf:'stair',kind:'count',price:1500});
   if(!s.mats.some(m=>m.surf==='tile'))s.mats.push({id:'wtile',name:'Кафель настенный',surf:'tile',kind:'pack',pack:1.5,res:10,price:1600});
@@ -1862,7 +1862,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     case 'newAptBtn':showNewApt=!showNewApt;renderSide();break;
     case 'cancelApt':showNewApt=false;renderSide();break;
     case 'createApt':{const nm=($('#naName').value||'').trim()||('Квартира '+(objApts().length+1));const hv=num($('#naH').value);
-      const a={id:uid(),name:nm,h:hv>0?hv*100:270,objId:S.curObj};S.apts.push(a);S.curApt=a.id;S.cur=null;showNewApt=false;commit();startDraw('new');break}
+      const a={id:uid(),name:nm,h:hv>0?hv*100:280,objId:S.curObj};S.apts.push(a);S.curApt=a.id;S.cur=null;showNewApt=false;commit();startDraw('new');break}
     case 'delApt':{if(objApts().length<2)break;const id=S.curApt;S.apts=S.apts.filter(a=>a.id!==id);S.rooms=S.rooms.filter(x=>x.aptId!==id);S.curApt=objApts()[0].id;S.cur=null;commit();break}
     case 'delTpl':{const k=$('#tpl').value;if(k.startsWith('u:')){try{localStorage.setItem(TPLKEY,JSON.stringify(loadTpls().filter(t=>'u:'+t.id!==k)))}catch(e){}renderSide();toast('Образец удалён')}break}
     case 'addRoom':{const k=$('#tpl').value,ut=k.startsWith('u:')&&loadTpls().find(t=>'u:'+t.id===k);const nr=newRoom(curApt(),'Комната '+(aptRooms().length+1),placeBeside(ut?ut.pts.map(p=>({x:p.x,y:p.y})):TPL.rect()));S.rooms.push(nr);S.cur=nr.id;selWall=selV=null;commit();fit();renderPlan();break}
@@ -1888,7 +1888,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     case 'tpBtn':showTP=!showTP;$('#snapPop').hidden=true;applyTP();break;
     case 'wipeAll':wipeAsk=true;renderSide();break;
     case 'wipeNo':wipeAsk=false;renderSide();break;
-    case 'wipeYes':{wipeAsk=false;S.lines=[];const ob={id:uid(),name:'Объект 1',addr:'',client:''};const a={id:uid(),name:'Квартира 1',h:270,objId:ob.id};S.objs=[ob];S.curObj=ob.id;S.apts=[a];S.rooms=[];S.curApt=a.id;S.cur=null;S.curFloor=1;
+    case 'wipeYes':{wipeAsk=false;S.lines=[];const ob={id:uid(),name:'Объект 1',addr:'',client:''};const a={id:uid(),name:'Квартира 1',h:280,objId:ob.id};S.objs=[ob];S.curObj=ob.id;S.apts=[a];S.rooms=[];S.curApt=a.id;S.cur=null;S.curFloor=1;
       meas=null;om=null;tm=null;wm=null;placing=null;selWall=selV=null;mode='select';drawPts=[];commit();fit();renderPlan();toast('Всё удалено');break}
     case 'mNextRoom':nextRoomInChain();break;
     case 'undLoad':$('#dxfFile').click();break;
@@ -1908,7 +1908,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
     case 'lnOk':{const l=(S.lines||[]).find(x=>x.id===selLn),v=num(($('#lnIn')||{}).value);if(l&&v>0){const u=uv(l.a,l.b);l.b={x:r1(l.a.x+u.x*v*100),y:r1(l.a.y+u.y*v*100)};commit();renderAll()}break}
     case 'lnDel':S.lines=(S.lines||[]).filter(x=>x.id!==selLn);selLn=null;commit();renderAll();break;
     case 'lnClose':selLn=null;renderAll();break;
-    case 'newObj':{const ob={id:uid(),name:'Объект '+(S.objs.length+1),addr:'',client:''};const a={id:uid(),name:'Квартира 1',h:270,objId:ob.id};S.objs.push(ob);S.apts.push(a);S.curObj=ob.id;S.curApt=a.id;S.cur=null;S.curFloor=1;selWall=selV=null;commit();fit();renderAll();toast('Новый объект создан');break}
+    case 'newObj':{const ob={id:uid(),name:'Объект '+(S.objs.length+1),addr:'',client:''};const a={id:uid(),name:'Квартира 1',h:280,objId:ob.id};S.objs.push(ob);S.apts.push(a);S.curObj=ob.id;S.curApt=a.id;S.cur=null;S.curFloor=1;selWall=selV=null;commit();fit();renderAll();toast('Новый объект создан');break}
     case 'delObj':{if(S.objs.length<2)break;const id=S.curObj,ids=new Set(S.apts.filter(a=>a.objId===id).map(a=>a.id));S.objs=S.objs.filter(o=>o.id!==id);S.apts=S.apts.filter(a=>!ids.has(a.id));S.rooms=S.rooms.filter(x=>!ids.has(x.aptId));S.curObj=S.objs[0].id;S.curApt=objApts()[0].id;S.cur=null;S.curFloor=1;commit();fit();renderAll();break}
     case 'walkBtn':startWalk();break;
     case 'kNext':submitWalk();break;
